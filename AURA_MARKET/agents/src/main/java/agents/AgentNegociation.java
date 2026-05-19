@@ -36,11 +36,12 @@ public class AgentNegociation extends Agent {
             dto.put("errorType", type);
             dto.put("message", msg);
             dto.put("severity", severity != null ? severity : "HIGH");
-            
+
             HttpHeaders h = new HttpHeaders();
             h.setContentType(MediaType.APPLICATION_JSON);
             restTemplate.postForEntity("http://audit-service:8084/audits/errors", new HttpEntity<>(dto, h), Map.class);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -50,7 +51,7 @@ public class AgentNegociation extends Agent {
             this.kimi = (com.auramarket.agents.service.KimiService) args[0];
             System.out.println("[AgentNegociation] KimiService injecté.");
         }
-        
+
         System.out.println("[AgentNegociation] Démarrage : " + getLocalName());
         loadFuzzyEngine();
 
@@ -77,7 +78,9 @@ public class AgentNegociation extends Agent {
                             reply.setPerformative(ACLMessage.FAILURE);
                             reply.setContent("{\"error\":\"" + e.getMessage() + "\"}");
                             send(reply);
-                        } catch (Exception ex) { ex.printStackTrace(); }
+                        } catch (Exception ex) {
+                            ex.printStackTrace();
+                        }
                     }
                 } else {
                     block();
@@ -104,12 +107,12 @@ public class AgentNegociation extends Agent {
     @SuppressWarnings("unchecked")
     private Map<String, Object> processNegotiation(Map<String, Object> input) {
 
-        String negociationId    = (String) input.get("negociationId");
-        double prixActuel       = toDouble(input.get("prixActuel"));
-        double prixPlancher     = toDouble(input.get("prixMin"));
-        double prixPropose      = toDouble(input.get("prixPropose"));
-        int    roundActuel      = toInt(input.get("roundActuel"));
-        int    roundsMax        = toInt(input.get("roundsMax"));
+        String negociationId = (String) input.get("negociationId");
+        double prixActuel = toDouble(input.get("prixActuel"));
+        double prixPlancher = toDouble(input.get("prixMin"));
+        double prixPropose = toDouble(input.get("prixPropose"));
+        int roundActuel = toInt(input.get("roundActuel"));
+        int roundsMax = toInt(input.get("roundsMax"));
         List<Number> historique = (List<Number>) input.get("historiqueOffres");
         double epsilon = 0.05;
 
@@ -194,14 +197,14 @@ public class AgentNegociation extends Agent {
         }
 
         // ── ÉTAPE 1 : Variables fuzzy ─────────────────────────────────────────
-        double ecart       = (prixActuel - prixPropose) / prixActuel * 100.0;
+        double ecart = (prixActuel - prixPropose) / prixActuel * 100.0;
         double progression = (double) roundActuel / roundsMax;
-        double tendance    = computeTrend(historique, prixActuel);
+        double tendance = computeTrend(historique, prixActuel);
 
         String buyerBehavior = deriveBehavior(ecart);
-        String buyerTrend    = deriveTrend(tendance);
+        String buyerTrend = deriveTrend(tendance);
 
-        System.     out.println("[FUZZY INPUT] ecart=" + round2(ecart)
+        System.out.println("[FUZZY INPUT] ecart=" + round2(ecart)
                 + "% | progression=" + round2(progression)
                 + " | tendance=" + round2(tendance)
                 + " | behavior=" + buyerBehavior);
@@ -221,31 +224,40 @@ public class AgentNegociation extends Agent {
         // FIX: Minimum concession
         double margeAbsolue = prixActuel - prixPlancher;
         double minRate;
-        if      (margeAbsolue > 2000) minRate = 0.04;  // grande marge
-        else if (margeAbsolue > 1000) minRate = 0.06;  // marge moyenne
-        else if (margeAbsolue > 500)  minRate = 0.08;  // petite marge
-        else                          minRate = 0.12;  // très petite marge
+        if (margeAbsolue > 2000)
+            minRate = 0.04; // grande marge
+        else if (margeAbsolue > 1000)
+            minRate = 0.06; // marge moyenne
+        else if (margeAbsolue > 500)
+            minRate = 0.08; // petite marge
+        else
+            minRate = 0.12; // très petite marge
 
         concessionRate = Math.max(minRate, concessionRate);
 
         // Max aussi adaptatif
         double maxRate;
-        if      (margeAbsolue > 2000) maxRate = 0.08;
-        else if (margeAbsolue > 1000) maxRate = 0.12;
-        else if (margeAbsolue > 500)  maxRate = 0.18;
-        else                          maxRate = 0.25;
+        if (margeAbsolue > 2000)
+            maxRate = 0.08;
+        else if (margeAbsolue > 1000)
+            maxRate = 0.12;
+        else if (margeAbsolue > 500)
+            maxRate = 0.18;
+        else
+            maxRate = 0.25;
 
         concessionRate = Math.min(maxRate, concessionRate);
 
         // ── ÉTAPE 5 : Calcul concession ───────────────────────────────────────
-        double marge      = prixActuel - prixPlancher;
+        double marge = prixActuel - prixPlancher;
         double concession = concessionRate * marge;
-        double candidat   = prixActuel - concession;
-        
+        double candidat = prixActuel - concession;
+
         // Si c'est l'avant dernier ou dernier round, on s'approche agressivement du min
         // Convergence progressive
         if (roundActuel >= roundsMax - 1) {
-            // Dernier round : proposer mi-chemin entre prixActuel et prixPlancher au lieu du plancher direct
+            // Dernier round : proposer mi-chemin entre prixActuel et prixPlancher au lieu
+            // du plancher direct
             double targetFinal = prixPlancher + (marge * 0.25);
             candidat = Math.min(candidat, targetFinal);
             System.out.println("[FINAL ROUND] convergence vers " + round2(targetFinal));
@@ -270,13 +282,14 @@ public class AgentNegociation extends Agent {
             candidat = prixActuel - (prixActuel - prixPropose) * 0.20;
             candidat = Math.max(prixPlancher, candidat);
         }
-        
-        System.out.println("[DEBUG] concessionRate=" + concessionRate + " | marge=" + marge + " | candidat=" + candidat);
+
+        System.out
+                .println("[DEBUG] concessionRate=" + concessionRate + " | marge=" + marge + " | candidat=" + candidat);
 
         // ── SEUIL DE CONVERGENCE AUTOMATIQUE ──────────────────────────────────
         double margeInitiale = prixActuel - prixPlancher;
         double ecartRestant = candidat - prixPropose;
-        
+
         if (margeInitiale > 0) {
             double ecartRelatif = ecartRestant / margeInitiale;
 
@@ -323,32 +336,40 @@ public class AgentNegociation extends Agent {
     }
 
     private double computeReinforcementBonus(List<Number> historique, double prixActuel) {
-        if (historique == null || historique.size() < 2) return 0.0;
+        if (historique == null || historique.size() < 2)
+            return 0.0;
         double score = 0.0;
         for (int i = 1; i < historique.size(); i++) {
             double prev = historique.get(i - 1).doubleValue();
             double curr = historique.get(i).doubleValue();
             double delta = curr - prev;
-            if (delta > prixActuel * 0.001) score += 0.05;
-            else if (Math.abs(delta) <= prixActuel * 0.001) score -= 0.02;
-            else score -= 0.04;
+            if (delta > prixActuel * 0.001)
+                score += 0.05;
+            else if (Math.abs(delta) <= prixActuel * 0.001)
+                score -= 0.02;
+            else
+                score -= 0.04;
         }
         return Math.max(-0.15, Math.min(0.15, score));
     }
 
     private double computeStagnationBonus(List<Number> historique) {
         int repetitions = countRepetitions(historique);
-        if (repetitions < 3) return 0.0;
+        if (repetitions < 3)
+            return 0.0;
         return Math.min(0.20, (repetitions - 2) * 0.05);
     }
 
     private int countRepetitions(List<Number> historique) {
-        if (historique == null || historique.size() < 2) return 0;
+        if (historique == null || historique.size() < 2)
+            return 0;
         double lastOffer = historique.get(historique.size() - 1).doubleValue();
         int count = 1;
         for (int i = historique.size() - 2; i >= 0; i--) {
-            if (Math.abs(historique.get(i).doubleValue() - lastOffer) < 0.01) count++;
-            else break;
+            if (Math.abs(historique.get(i).doubleValue() - lastOffer) < 0.01)
+                count++;
+            else
+                break;
         }
         return count;
     }
@@ -371,53 +392,65 @@ public class AgentNegociation extends Agent {
 
     private double fallbackRate(double ecart, double progression) {
         double rate;
-        if      (ecart > 45) rate = 0.02;
-        else if (ecart > 30) rate = 0.06;
-        else if (ecart > 15) rate = 0.18;
-        else if (ecart > 5)  rate = 0.32;
-        else                 rate = 0.45;
-        if (progression > 0.7) rate = Math.min(0.5, rate + 0.1);
+        if (ecart > 45)
+            rate = 0.02;
+        else if (ecart > 30)
+            rate = 0.06;
+        else if (ecart > 15)
+            rate = 0.18;
+        else if (ecart > 5)
+            rate = 0.32;
+        else
+            rate = 0.45;
+        if (progression > 0.7)
+            rate = Math.min(0.5, rate + 0.1);
         return rate;
     }
 
     private double computeTrend(List<Number> historique, double prixActuel) {
-        if (historique == null || historique.size() < 2) return 0.0;
-        double last       = historique.get(historique.size() - 1).doubleValue();
+        if (historique == null || historique.size() < 2)
+            return 0.0;
+        double last = historique.get(historique.size() - 1).doubleValue();
         double secondLast = historique.get(historique.size() - 2).doubleValue();
         return Math.max(-1.0, Math.min(1.0, (last - secondLast) / prixActuel));
     }
 
     private String deriveTrend(double tendance) {
-        if (tendance > 0.01)  return "IMPROVING";
-        if (tendance < -0.01) return "DECLINING";
+        if (tendance > 0.01)
+            return "IMPROVING";
+        if (tendance < -0.01)
+            return "DECLINING";
         return "STABLE";
     }
 
     private String deriveBehavior(double ecart) {
-        if (ecart > 30)  return "AGGRESSIVE";
-        if (ecart >= 10) return "SERIOUS";
+        if (ecart > 30)
+            return "AGGRESSIVE";
+        if (ecart >= 10)
+            return "SERIOUS";
         return "CLOSE";
     }
 
-    private Map<String, Object> runKimiSellerInference(double current, double plancher, double offer, int round, int max, List<Number> history) {
+    private Map<String, Object> runKimiSellerInference(double current, double plancher, double offer, int round,
+            int max, List<Number> history) {
         try {
             String systemPrompt = "Tu es un vendeur expert et coriace sur AuraMarket. Ta mission est de maximiser le profit. Ne sois pas trop facile.";
             String userPrompt = String.format(
-                "Négociation en cours: \n" +
-                "- Prix catalogue (départ): %.2f MAD \n" +
-                "- Ton prix plancher (SECRET, ne jamais descendre en dessous): %.2f MAD \n" +
-                "- Offre actuelle de l'acheteur: %.2f MAD \n" +
-                "- Round: %d/%d \n" +
-                "- Historique des offres de l'acheteur: %s \n\n" +
-                "Directives stratégiques: \n" +
-                "1. Ne propose JAMAIS ton prix plancher dès le début. \n" +
-                "2. Si l'offre de l'acheteur est très basse (< 80%% de ton prix), reste très ferme (concession de 1%% max). \n" +
-                "3. Si l'acheteur augmente ses offres, fais des petits pas (concessions de 2-5%%). \n" +
-                "4. Ton but est de finir le plus haut possible au-dessus de %.2f MAD. \n" +
-                "5. Si l'offre dépasse ton prix actuel, accepte immédiatement.\n" +
-                "Réponds UNIQUEMENT au format JSON: {\"nouveauPrix\": double, \"isFinalOffer\": boolean}",
-                current, plancher, offer, round, max, (history != null ? history.toString() : "Aucun"), plancher
-            );
+                    "Négociation en cours: \n" +
+                            "- Prix catalogue (départ): %.2f MAD \n" +
+                            "- Ton prix plancher (SECRET, ne jamais descendre en dessous): %.2f MAD \n" +
+                            "- Offre actuelle de l'acheteur: %.2f MAD \n" +
+                            "- Round: %d/%d \n" +
+                            "- Historique des offres de l'acheteur: %s \n\n" +
+                            "Directives stratégiques: \n" +
+                            "1. Ne propose JAMAIS ton prix plancher dès le début. \n" +
+                            "2. Si l'offre de l'acheteur est très basse (< 80%% de ton prix), reste très ferme (concession de 1%% max). \n"
+                            +
+                            "3. Si l'acheteur augmente ses offres, fais des petits pas (concessions de 2-5%%). \n" +
+                            "4. Ton but est de finir le plus haut possible au-dessus de %.2f MAD. \n" +
+                            "5. Si l'offre dépasse ton prix actuel, accepte immédiatement.\n" +
+                            "Réponds UNIQUEMENT au format JSON: {\"nouveauPrix\": double, \"isFinalOffer\": boolean}",
+                    current, plancher, offer, round, max, (history != null ? history.toString() : "Aucun"), plancher);
 
             String response = kimi.askKimi(systemPrompt, userPrompt, "NEGO");
             // Simple JSON extraction
@@ -433,12 +466,19 @@ public class AgentNegociation extends Agent {
         return null;
     }
 
-    private double round2(double val) { return Math.round(val * 100.0) / 100.0; }
-    private double toDouble(Object o) { 
-        if (o instanceof String) return Double.parseDouble((String) o);
-        return ((Number) o).doubleValue(); 
+    private double round2(double val) {
+        return Math.round(val * 100.0) / 100.0;
     }
-    private int    toInt(Object o)    { return ((Number) o).intValue(); }
+
+    private double toDouble(Object o) {
+        if (o instanceof String)
+            return Double.parseDouble((String) o);
+        return ((Number) o).doubleValue();
+    }
+
+    private int toInt(Object o) {
+        return ((Number) o).intValue();
+    }
 
     private double roundToNatural(double price) {
         if (price < 100)  return Math.round(price * 10.0) / 10.0;

@@ -240,197 +240,368 @@ def apply_quality_rules(df):
 
 
 # ─────────────────────────────────────────────
-# PREPROCESS
+# PREPROCESS & SQL SCRIPT GENERATION TASK
 # ─────────────────────────────────────────────
 
-def preprocess_data():
+def preprocess_and_generate_sql():
+    import uuid
+    import random
+    import pandas as pd
+    from sqlalchemy import create_engine
 
     engine = create_engine(DB_URL)
 
-    print("Reading raw Airbyte data...")
+    # 1. Fetch raw data from stream
+    print("Reading raw Airbyte data from stream...")
+    try:
+        df = pd.read_sql("SELECT * FROM public.auramarket_stream", engine)
+        print(f"{len(df):,} raw rows loaded.")
+    except Exception as e:
+        print("No raw stream table found, or error reading:", e)
+        with open("/tmp/import_dataset.sql", "w", encoding="utf-8") as f:
+            f.write("-- No raw data\n")
+        return
 
-    df = pd.read_sql(
-        "SELECT * FROM public.auramarket_stream",
-        engine
-    )
+    if df.empty:
+        print("Raw stream is empty.")
+        with open("/tmp/import_dataset.sql", "w", encoding="utf-8") as f:
+            f.write("-- Raw stream empty\n")
+        return
 
-    print(f"{len(df):,} rows loaded")
+    # 2. Check which ones already exist in target table 'produits' using deterministic UUID
+    try:
+        existing_product_ids = set(pd.read_sql("SELECT id::text FROM public.produits", engine)["id"])
+    except Exception as e:
+        print("No existing produits table or error reading, assuming empty:", e)
+        existing_product_ids = set()
 
-    # ─────────────────────────
-    # ID GENERATION
-    # ─────────────────────────
-
-    df["id"] = df.apply(
-        lambda row:
-        make_row_id(
+    # Generate stable string ID for each raw record
+    df["row_id"] = df.apply(
+        lambda row: make_row_id(
             str(row.get("source", "")),
             str(row.get("link", ""))
         ),
         axis=1
     )
 
-    # ─────────────────────────
-    # INCREMENTAL FILTERING
-    # ─────────────────────────
+    # Apply deterministic UUID conversion based on stable row ID to prevent duplication
+    df["p_uuid"] = df["row_id"].apply(lambda rid: str(uuid.uuid5(uuid.NAMESPACE_DNS, str(rid))))
+    
+    # Filter to process and generate SQL for ONLY the new ones
+    df_new = df[~df["p_uuid"].isin(existing_product_ids)].copy()
+    print(f"Found {len(df_new):,} new products to process straight to target catalog.")
 
-    try:
-        existing_ids = pd.read_sql("SELECT id FROM public.auramarket_preprocessed", engine)["id"]
-        df = df[~df["id"].isin(existing_ids)].copy()
-        print(f"Processing {len(df):,} new rows")
-    except:
-        print("No existing table, processing all rows")
-
-    if df.empty:
-        print("No new data to process.")
+    if df_new.empty:
+        print("All products in the stream have already been loaded.")
+        with open("/tmp/import_dataset.sql", "w", encoding="utf-8") as f:
+            f.write("-- All products already loaded\n")
         return
 
-    # ─────────────────────────
-    # NORMALIZATION
-    # ─────────────────────────
+    # 3. Clean and normalize ONLY the new records in-memory
+    df_new["title_clean"] = df_new["title_clean"].apply(clean_title)
+    df_new["price_initial"] = df_new["price_initial"].apply(parse_price)
+    df_new["price_offre"] = df_new["price_offre"].apply(parse_price)
+    df_new["rating"] = df_new["rating"].apply(parse_rating)
+    df_new["date"] = df_new["date"].apply(parse_date_str)
 
-    df["title_clean"] = df[
-        "title_clean"
-    ].apply(clean_title)
-
-    df["price_initial"] = df[
-        "price_initial"
-    ].apply(parse_price)
-
-    df["price_offre"] = df[
-        "price_offre"
-    ].apply(parse_price)
-
-    df["rating"] = df[
-        "rating"
-    ].apply(parse_rating)
-
-    df["date"] = df[
-        "date"
-    ].apply(parse_date_str)
-
-    # ─────────────────────────
-    # PRICE LOGIC
-    # ─────────────────────────
-
+    # Prices normalization logic
     def normalize_prices(row):
-
         p_init = row["price_initial"]
         p_offre = row["price_offre"]
-
-        # Case B
         if p_init is None and p_offre is not None:
-
             p_init = p_offre
             p_offre = None
-
-        # Case C
-        elif (
-            p_init is not None
-            and p_offre is not None
-            and p_init == p_offre
-        ):
-
+        elif p_init is not None and p_offre is not None and p_init == p_offre:
             p_offre = None
-
         row["price_initial"] = p_init
         row["price_offre"] = p_offre
-
         return row
 
-    df = df.apply(normalize_prices, axis=1)
+    df_new = df_new.apply(normalize_prices, axis=1)
 
-    # ─────────────────────────
-    # DISCOUNT
-    # ─────────────────────────
-
-    df["discount_pct"] = df.apply(
-
-        lambda row:
-        compute_discount_pct(
+    # Discount Calculation
+    df_new["discount_pct"] = df_new.apply(
+        lambda row: compute_discount_pct(
             row["price_initial"],
             row["price_offre"]
         ),
-
         axis=1
     )
 
-    # ─────────────────────────
-    # CURRENCY NORMALIZATION
-    # ─────────────────────────
-
-    mad_prices = df.apply(
-
-        lambda row:
-        convert_prices_to_mad(
+    # Currency conversions to MAD
+    mad_prices = df_new.apply(
+        lambda row: convert_prices_to_mad(
             row["price_initial"],
             row["price_offre"],
             row.get("currency", "MAD")
         ),
-
         axis=1,
         result_type="expand"
     )
+    df_new["price_initial_mad"] = mad_prices[0]
+    df_new["price_offre_mad"] = mad_prices[1]
 
-    df["price_initial_mad"] = mad_prices[0]
-
-    df["price_offre_mad"] = mad_prices[1]
-
-    df["eur_to_mad_rate"] = df[
-        "currency"
-    ].apply(
-        lambda x:
-        EUR_TO_MAD if x == "EUR" else None
+    df_new["eur_to_mad_rate"] = df_new["currency"].apply(
+        lambda x: EUR_TO_MAD if x == "EUR" else None
     )
 
-    # ─────────────────────────
-    # REMOVE AIRBYTE COLUMNS
-    # ─────────────────────────
+    # Apply quality rules
+    df_new = apply_quality_rules(df_new)
+    print(f"{len(df_new):,} records ready after cleaning and QA filters.")
 
-    airbyte_cols = [
+    if df_new.empty:
+        print("No valid products remaining after quality checks.")
+        with open("/tmp/import_dataset.sql", "w", encoding="utf-8") as f:
+            f.write("-- No valid products remaining after QA\n")
+        return
 
-        "_ab_source_file_url",
-        "_ab_source_file_last_modified",
-        "_airbyte_raw_id",
-        "_airbyte_extracted_at",
-        "_airbyte_meta",
-    ]
+    # 4. Generate SQL script with category mappings and visual assets
+    category_mapping = {
+        'Smartphones': 'Smartphones',
+        'Tablettes': 'Smartphones',
+        'Téléphones & Tablettes': 'Smartphones',
+        'Tlphones & Tablettes': 'Smartphones',
+        'TV & Home Cinéma': 'Smartphones',
+        'TV & Home Cinma': 'Smartphones',
+        
+        'Informatique': 'Informatique',
+        'Audio': 'Informatique',
+        'Photo & Caméra': 'Informatique',
+        'Photo & Camra': 'Informatique',
+        'Accessoires': 'Informatique',
+        'Électronique': 'Informatique',
+        'lectronique': 'Informatique',
+        
+        'Gaming': 'Gaming',
+        'Steam Specials': 'Gaming',
+        'Steam Top Sellers': 'Gaming',
+        'Steam All Games': 'Gaming',
+        'Jouets': 'Gaming',
+        'Jeux & Jouets': 'Gaming',
+        
+        'Électroménager': 'Électroménager',
+        'lectromnager': 'Électroménager',
+        'TV & Vidéo': 'Électroménager',
+        'TV & Vido': 'Électroménager',
+        
+        'Mode Homme': 'Mode',
+        'Mode Femme': 'Mode',
+        'Montres': 'Mode',
+        
+        'Maison': 'Maison',
+        'Maison & Cuisine': 'Maison',
+        
+        'Beauté': 'Beauté',
+        'Beaut': 'Beauté',
+        'Beauté & Santé': 'Beauté',
+        'Beaut & Sant': 'Beauté',
+        
+        'Sport': 'Sport'
+    }
 
-    df = df.drop(
-        columns=[
-            c for c in airbyte_cols
-            if c in df.columns
+    category_images = {
+        'Smartphones': [
+            'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500',
+            'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=500',
+            'https://images.unsplash.com/photo-1565630916779-e303be97b6f5?w=500',
+            'https://images.unsplash.com/photo-1574757565409-e17b19fe57cb?w=500',
         ],
-        errors="ignore"
-    )
+        'Informatique': [
+            'https://images.unsplash.com/photo-1496181130204-755241544e35?w=500',
+            'https://images.unsplash.com/photo-1526738549149-8e07eca6c147?w=500',
+            'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500',
+            'https://images.unsplash.com/photo-1588449668338-d1517689ee14?w=500',
+            'https://images.unsplash.com/photo-1547082299-de196ea013d6?w=500',
+        ],
+        'Gaming': [
+            'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500',
+            'https://images.unsplash.com/photo-1587654780291-39c9404d746b?w=500',
+            'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=500',
+            'https://images.unsplash.com/photo-1558000143-a78f8299c40b?w=500',
+        ],
+        'Électroménager': [
+            'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=500',
+            'https://images.unsplash.com/photo-1574269909862-7e1d70bb8078?w=500',
+            'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?w=500',
+        ],
+        'Mode': [
+            'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500',
+            'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500',
+            'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=500',
+            'https://images.unsplash.com/photo-1551028711-0305df2f9fb3?w=500',
+            'https://images.unsplash.com/photo-1542272604-787c3835535d?w=500',
+        ],
+        'Maison': [
+            'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=500',
+            'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=500',
+            'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?w=500',
+            'https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=500',
+        ],
+        'Beauté': [
+            'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500',
+            'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=500',
+            'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=500',
+        ],
+        'Sport': [
+            'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=500',
+            'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=500',
+            'https://images.unsplash.com/photo-1509563268479-0f004cf3f58b?w=500',
+            'https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=500',
+        ]
+    }
 
-    # ─────────────────────────
-    # QUALITY RULES
-    # ─────────────────────────
+    def clean_sql_str(val):
+        if val is None or pd.isna(val):
+            return "NULL"
+        return str(val).replace("'", "''")
 
-    df = apply_quality_rules(df)
+    vendeur_id = "a0000000-0000-0000-0000-000000000002"
 
-    print(f"{len(df):,} rows after cleaning")
+    with open("/tmp/import_dataset.sql", "w", encoding="utf-8") as f:
+        f.write("-- Direct catalog import generated on " + str(pd.Timestamp.now()) + "\n\n")
 
-    # ─────────────────────────
-    # SAVE TABLE
-    # Incremental append — existing rows are preserved.
-    # The table is never dropped, so the auramarket_clean
-    # view dependency is never broken.
-    # ─────────────────────────
+        for _, row in df_new.iterrows():
+            p_id = row["p_uuid"]
+            
+            titre_raw = row['title_clean']
+            titre = clean_sql_str(titre_raw)
+            if len(titre) > 255:
+                titre = titre[:252] + "..."
 
-    df.to_sql(
-        "auramarket_preprocessed",
-        engine,
-        schema="public",
-        if_exists="append",
-        index=False,
-        method="multi"
-    )
+            description = clean_sql_str(f"Produit importé de {row['source']}. {row['title_clean']}")
+            prix = float(row['price_initial_mad']) if pd.notna(row['price_initial_mad']) else 0.0
+            if prix <= 0:
+                continue
 
-    print(
-        f"Saved {len(df):,} new rows "
-        "to auramarket_preprocessed"
-    )
+            prix_min = round(prix * random.choice([0.7, 0.75, 0.8]), 2)
+            
+            prix_offre_val = None
+            prix_offre_str = "NULL"
+            if pd.notna(row['price_offre_mad']) and float(row['price_offre_mad']) > 0:
+                prix_offre_val = round(float(row['price_offre_mad']), 2)
+                if prix_offre_val >= prix:
+                    prix_offre_val = round(prix * 0.85, 2)
+                prix_offre_str = str(prix_offre_val)
+
+            # Category resolution
+            cat_raw = row.get('category', 'Autre')
+            mapped_cat = category_mapping.get(cat_raw, 'Informatique')
+            categorie = clean_sql_str(mapped_cat)
+
+            # Image URL resolution
+            images = category_images.get(mapped_cat, category_images['Informatique'])
+            image_url = clean_sql_str(random.choice(images))
+
+            stock = random.randint(5, 30)
+            statut = "ACTIF"
+            
+            date_pub = "NOW()"
+            if pd.notna(row['date']):
+                date_pub = f"'{row['date']}'"
+
+            # 1. Insert Product statement (Idempotent ON CONFLICT DO NOTHING)
+            sql_prod = (
+                f"INSERT INTO produits (id, titre, description, prix, prix_min, categorie, image_url, stock, statut, date_publication, vendeur_id, prix_offre) "
+                f"VALUES ('{p_id}', '{titre}', '{description}', {prix}, {prix_min}, '{categorie}', '{image_url}', {stock}, '{statut}', {date_pub}, '{vendeur_id}', {prix_offre_str}) "
+                f"ON CONFLICT (id) DO NOTHING;\n"
+            )
+            f.write(sql_prod)
+
+            # 2. Insert corresponding Offer statement if product is discounted
+            if prix_offre_val is not None:
+                o_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"OFFRE_{p_id}"))
+                offre_titre = clean_sql_str(f"PROMO - {titre_raw}")
+                if len(offre_titre) > 255:
+                    offre_titre = offre_titre[:252] + "..."
+
+                offre_desc = clean_sql_str(f"Super promotion de {row['source']}")
+                discount_pct = round((1 - prix_offre_val / prix) * 100, 2)
+
+                sql_offre = (
+                    f"INSERT INTO offres (id, titre, description, prix_propose, prix_final, statut, date_creation, date_expiration, date_debut, date_fin, pourcentage_discount, produit_id, acheteur_id, agent_genere) "
+                    f"VALUES ('{o_id}', '{offre_titre}', '{offre_desc}', {prix}, {prix_offre_val}, 'VALIDEE', NOW(), NOW() + INTERVAL '30 days', NOW() - INTERVAL '1 day', NOW() + INTERVAL '30 days', {discount_pct}, '{p_id}', NULL, FALSE) "
+                    f"ON CONFLICT (id) DO NOTHING;\n"
+                )
+                f.write(sql_offre)
+
+    print("Successfully generated SQL script in /tmp/import_dataset.sql")
+
+
+def import_dataset():
+    from sqlalchemy import create_engine, text
+    import os
+
+    engine = create_engine(DB_URL)
+
+    # Ensure tables exist in target DB
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE IF NOT EXISTS produits (
+                id UUID PRIMARY KEY,
+                titre VARCHAR(255) NOT NULL,
+                description TEXT,
+                prix DOUBLE PRECISION NOT NULL,
+                prix_min DOUBLE PRECISION NOT NULL,
+                categorie VARCHAR(255),
+                image_url TEXT,
+                stock INTEGER DEFAULT 0,
+                statut VARCHAR(50),
+                date_publication TIMESTAMP,
+                vendeur_id UUID,
+                prix_offre DOUBLE PRECISION
+            );
+        """))
+        
+        # Robust alter: Ensure column prix_offre exists in produits
+        connection.execute(text("ALTER TABLE public.produits ADD COLUMN IF NOT EXISTS prix_offre DOUBLE PRECISION;"))
+
+        connection.execute(text("""
+            CREATE TABLE IF NOT EXISTS offres (
+                id UUID PRIMARY KEY,
+                titre VARCHAR(255),
+                description TEXT,
+                prix_propose DOUBLE PRECISION,
+                prix_final DOUBLE PRECISION,
+                statut VARCHAR(50),
+                date_creation TIMESTAMP,
+                date_expiration TIMESTAMP,
+                date_debut TIMESTAMP,
+                date_fin TIMESTAMP,
+                pourcentage_discount DOUBLE PRECISION DEFAULT 0.0,
+                produit_id UUID,
+                acheteur_id UUID,
+                agent_genere BOOLEAN DEFAULT FALSE
+            );
+        """))
+
+        # Robust alter: Ensure offres columns exist
+        connection.execute(text("ALTER TABLE public.offres ADD COLUMN IF NOT EXISTS pourcentage_discount DOUBLE PRECISION DEFAULT 0.0;"))
+        connection.execute(text("ALTER TABLE public.offres ADD COLUMN IF NOT EXISTS agent_genere BOOLEAN DEFAULT FALSE;"))
+
+    # Read and run generated SQL script
+    sql_path = "/tmp/import_dataset.sql"
+    if not os.path.exists(sql_path):
+        print("No generated SQL file found at", sql_path)
+        return
+
+    with open(sql_path, "r", encoding="utf-8") as f:
+        queries = f.read()
+
+    if not queries.strip():
+        print("SQL file is empty, nothing to run.")
+        return
+
+    print("Running generated SQL imports...")
+    with engine.begin() as connection:
+        for statement in queries.split(";\n"):
+            stmt_clean = statement.strip()
+            # Ignore empty blocks and comment lines (e.g. headers or "-- No new data")
+            if stmt_clean and not stmt_clean.startswith("--"):
+                # Escape percent signs to prevent psycopg2 formatting errors
+                stmt_escaped = stmt_clean.replace("%", "%%")
+                connection.exec_driver_sql(stmt_escaped + ";")
+
+    print("Import completed successfully!")
 
 
 # ─────────────────────────────────────────────
@@ -482,18 +653,29 @@ with DAG(
     )
 
     # ─────────────────────────
-    # PREPROCESS
+    # PREPROCESS & GENERATE SQL
     # ─────────────────────────
 
-    preprocess = PythonOperator(
+    preprocess_and_generate = PythonOperator(
 
-        task_id="preprocess_data",
+        task_id="preprocess_and_generate_sql",
 
-        python_callable=preprocess_data,
+        python_callable=preprocess_and_generate_sql,
     )
 
     # ─────────────────────────
-    # CLEAN VIEW
+    # IMPORT DATASET
+    # ─────────────────────────
+
+    import_data = PythonOperator(
+
+        task_id="import_dataset",
+
+        python_callable=import_dataset,
+    )
+
+    # ─────────────────────────
+    # CLEAN VIEW (Points directly to produits)
     # ─────────────────────────
 
     validate_data = SQLExecuteQueryOperator(
@@ -510,7 +692,7 @@ with DAG(
 
         SELECT *
 
-        FROM public.auramarket_preprocessed;
+        FROM public.produits;
 
         """,
     )
@@ -518,6 +700,7 @@ with DAG(
     (
         trigger_sync
         >> wait_for_sync
-        >> preprocess
+        >> preprocess_and_generate
+        >> import_data
         >> validate_data
     )
