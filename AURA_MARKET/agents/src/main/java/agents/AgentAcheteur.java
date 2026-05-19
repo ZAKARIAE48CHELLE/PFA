@@ -138,16 +138,54 @@ public class AgentAcheteur extends Agent {
                 "Ne dépasse JAMAIS le budget client (" + prixCible + "). " +
                 "FORMAT DE RÉPONSE (JSON strict): {\"prixPropose\": number, \"message\": \"...\", \"raisonnement\": \"...\"}";
 
+        System.out.println("[AUTO CHECK] budget=" + prixCible + " prixMin=" + prixPlancher);
+        System.out.println("[AUTO CHECK] budgetBelowFloor=" + (prixCible < prixPlancher));
+
+        if (prixPlancher <= 0) {
+            Map<String, Object> res = new HashMap<>();
+            res.put("sessionId", input.get("sessionId"));
+            res.put("type", "NEGO_RESULT");
+            res.put("status", "INVALID_CONFIG");
+            res.put("reponse", "Configuration de prix minimum invalide.");
+            res.put("nouveauPrix", prixActuel);
+            res.put("accordTrouve", false);
+            res.put("isFinalOffer", true);
+            res.put("roundActuel", roundActuel);
+            return res;
+        }
+
+        if (prixCible < prixPlancher) {
+            Map<String, Object> res = new HashMap<>();
+            res.put("sessionId", input.get("sessionId"));
+            res.put("type", "NEGO_RESULT");
+            res.put("status", "INVALID_BUDGET");
+            res.put("reponse", "Votre budget de " + (Math.round(prixCible * 100.0) / 100.0) + 
+                " MAD est inférieur au prix minimum acceptable. " +
+                "La négociation automatique ne peut pas aboutir.");
+            res.put("nouveauPrix", prixActuel);
+            res.put("accordTrouve", false);
+            res.put("isFinalOffer", true);
+            res.put("roundActuel", roundActuel);
+            return res;
+        }
+
         boolean accordTrouve = false;
         double prixAccord = 0;
         String finalMessage = "";
         String sellerTrend = "STABLE";
 
         while (roundActuel <= roundsMax) {
-            if (prixActuel <= prixCible) {
+            if (prixActuel <= prixCible && prixActuel >= prixPlancher) {
                 accordTrouve = true;
                 prixAccord = prixActuel;
                 finalMessage = "Accord trouvé à " + prixAccord + " MAD !";
+                break;
+            }
+            if (prixActuel < prixPlancher) {
+                System.err.println("[CRITICAL] Seller returned price below floor: " + prixActuel + " < " + prixPlancher);
+                accordTrouve = false;
+                finalMessage = "Erreur de négociation : le prix vendeur est inférieur au prix minimum autorisé.";
+                prixActuel = prixPlancher;
                 break;
             }
 
@@ -179,9 +217,16 @@ public class AgentAcheteur extends Agent {
             history.add(nextOffer);
             roundActuel++;
 
-            if (prixActuel <= prixCible) {
+            if (prixActuel <= prixCible && prixActuel >= prixPlancher) {
                 accordTrouve = true;
                 finalMessage = "🎉 Accord trouvé à " + prixActuel + " MAD !";
+                break;
+            }
+            if (prixActuel < prixPlancher) {
+                System.err.println("[CRITICAL] Seller returned price below floor inside loop: " + prixActuel + " < " + prixPlancher);
+                accordTrouve = false;
+                finalMessage = "Erreur de négociation : le prix vendeur est inférieur au prix minimum autorisé.";
+                prixActuel = prixPlancher;
                 break;
             }
             if (isFinalOffer && prixActuel > prixCible) {

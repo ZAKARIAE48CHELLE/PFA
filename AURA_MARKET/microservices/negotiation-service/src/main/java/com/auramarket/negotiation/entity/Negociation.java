@@ -2,6 +2,7 @@ package com.auramarket.negotiation.entity;
 
 import jakarta.persistence.*;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "negociations")
@@ -20,10 +21,13 @@ public class Negociation {
     private UUID produitId;
     
     private String status = "OPEN"; // OPEN, ACCEPTED, REJECTED, CLOSED
+    private LocalDateTime date;
+    private String mode; // AUTO, MANUAL
 
     public Negociation() {
         this.rounds = 0;
         this.status = "OPEN";
+        this.date = LocalDateTime.now();
     }
 
     public UUID getId() { return id; }
@@ -42,4 +46,8 @@ public class Negociation {
     public void setProduitId(UUID produitId) { this.produitId = produitId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public LocalDateTime getDate() { return date; }
+    public void setDate(LocalDateTime date) { this.date = date; }
+    public String getMode() { return mode; }
+    public void setMode(String mode) { this.mode = mode; }
 }

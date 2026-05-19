@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
+import * as Stomp from 'stompjs';
+import SockJS from 'sockjs-client';
 import { AuthService } from './auth.service';
 
 export interface Negociation {
@@ -14,6 +16,8 @@ export interface Negociation {
   produitId: string;
   offreId?: string;
   status?: string;
+  date?: string;
+  mode?: string;
 }
 
 export interface MessageNegociation {
@@ -23,6 +27,10 @@ export interface MessageNegociation {
   content: string;
   price: number;
   timestamp?: string;
+  seen?: boolean;
+  seenAt?: string;
+  round?: number;
+  isFinal?: boolean;
 }
 
 @Injectable({
@@ -30,8 +38,40 @@ export interface MessageNegociation {
 })
 export class NegotiationService {
   private apiUrl = `${API_CONFIG.baseUrl}/negotiations`;
+  private stompClient: any;
+  private messageSubject = new Subject<MessageNegociation>();
+  private seenSubject = new Subject<MessageNegociation>();
 
-  constructor(private http: HttpClient, private authService: AuthService) { }
+  constructor(private http: HttpClient, private authService: AuthService) {
+    this.initWebSocket();
+  }
+
+  private initWebSocket() {
+    const socket = new SockJS(`${API_CONFIG.baseUrl}/ws-negotiation`);
+    this.stompClient = Stomp.over(socket);
+    this.stompClient.debug = () => {}; // Disable logs
+    this.stompClient.connect({}, () => {
+      console.log('WebSocket connected');
+    });
+  }
+
+  subscribeToNegotiation(negoId: string): Observable<MessageNegociation> {
+    const topic = `/topic/negotiation/${negoId}`;
+    this.stompClient.subscribe(topic, (sdkEvent: any) => {
+      const msg = JSON.parse(sdkEvent.body);
+      this.messageSubject.next(msg);
+    });
+    return this.messageSubject.asObservable();
+  }
+
+  subscribeToSeenEvents(negoId: string): Observable<MessageNegociation> {
+    const topic = `/topic/negotiation/${negoId}/seen`;
+    this.stompClient.subscribe(topic, (sdkEvent: any) => {
+      const msg = JSON.parse(sdkEvent.body);
+      this.seenSubject.next(msg);
+    });
+    return this.seenSubject.asObservable();
+  }
 
   private getHeaders(): HttpHeaders {
     return new HttpHeaders({
@@ -56,12 +96,24 @@ export class NegotiationService {
     return this.http.post<Negociation>(`${this.apiUrl}/${negoId}/accept`, { acceptedPrice }, { headers: this.getHeaders() });
   }
 
+  updateMode(negoId: string, mode: string): Observable<Negociation> {
+    return this.http.patch<Negociation>(`${this.apiUrl}/${negoId}/mode`, { mode }, { headers: this.getHeaders() });
+  }
+
+  closeNegociation(negoId: string): Observable<Negociation> {
+    return this.http.post<Negociation>(`${this.apiUrl}/${negoId}/close`, {}, { headers: this.getHeaders() });
+  }
+
   createNegociation(negociation: any): Observable<Negociation> {
     return this.http.post<Negociation>(this.apiUrl, negociation, { headers: this.getHeaders() });
   }
 
   saveMessage(message: MessageNegociation): Observable<MessageNegociation> {
     return this.http.post<MessageNegociation>(`${this.apiUrl}/messages`, message, { headers: this.getHeaders() });
+  }
+
+  markAsSeen(messageId: string): Observable<MessageNegociation> {
+    return this.http.patch<MessageNegociation>(`${this.apiUrl}/messages/${messageId}/seen`, {}, { headers: this.getHeaders() });
   }
 
   ajusterNegociation(nego: Negociation, prixPropose: number, history: number[], prixPlancher: number): Observable<any> {
@@ -93,6 +145,7 @@ export class NegotiationService {
     const payload = {
       negociationId: nego.id,
       prixActuel: nego.prixFinal || nego.prixInitial,
+      prixInitial: nego.prixInitial,
       prixMin: prixPlancher,
       budget: prixCible,
       roundActuel: (nego.rounds || 0) + 1,

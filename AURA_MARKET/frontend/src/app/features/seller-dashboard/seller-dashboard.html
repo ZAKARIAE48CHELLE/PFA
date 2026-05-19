@@ -340,31 +340,39 @@
           <div class="am-card chat-view-card shadow-sm h-100 d-flex flex-column"
             *ngIf="selectedNego; else noSelectedNego">
             <!-- Chat Header -->
-            <div class="chat-view-header p-3 border-bottom d-flex align-items-center justify-content-between bg-white">
-              <div class="d-flex align-items-center gap-3">
-                <div class="header-prod-img shadow-sm">
+            <div
+              class="chat-view-header p-3 border-bottom d-flex align-items-center justify-content-between bg-white w-100">
+              <div class="d-flex align-items-center gap-3 overflow-hidden me-3">
+                <div class="header-prod-img shadow-sm flex-shrink-0">
                   <img *ngIf="getProduitForNego(selectedNego.produitId)?.imageUrl"
                     [src]="getProduitForNego(selectedNego.produitId)?.imageUrl">
                   <i *ngIf="!getProduitForNego(selectedNego.produitId)?.imageUrl" class="bi bi-box"></i>
                 </div>
-                <div>
-                  <h5 class="mb-0 fw-bold">{{ getProduitForNego(selectedNego.produitId)?.titre || 'Magic Keyboard' }}
+                <div class="overflow-hidden">
+                  <h5 class="mb-0 fw-bold text-truncate"
+                    [title]="getProduitForNego(selectedNego.produitId)?.titre || ''">{{
+                    getProduitForNego(selectedNego.produitId)?.titre || 'Magic Keyboard' }}
                   </h5>
                   <div class="d-flex gap-3 mt-1">
-                    <small class="text-muted"><i class="bi bi-tag me-1"></i> Base: {{ selectedNego.prixInitial |
-                      number:'1.0-0' }} MAD</small>
-                    <small class="text-primary"><i class="bi bi-person me-1"></i> Client #{{
+                    <small class="text-muted text-nowrap"><i class="bi bi-tag me-1"></i> Base: {{
+                      selectedNego.prixInitial |
+                      number:'1.0-0' }}
+                      MAD</small>
+                    {{selectedNego.produitId }}
+                    <small class="text-primary text-nowrap"><i class="bi bi-person me-1"></i> Client #{{
                       selectedNego.acheteurId.substring(0,6) }}</small>
                   </div>
                 </div>
               </div>
 
-              <div class="d-flex gap-2">
-                <button class="btn btn-success btn-sm shadow-sm px-3 d-flex align-items-center gap-2"
+              <div class="d-flex gap-2 flex-shrink-0">
+                <button class="btn btn-success btn-sm shadow-sm px-3 d-flex align-items-center gap-2 text-nowrap"
                   *ngIf="selectedNego.status === 'OPEN'" (click)="accepterOffre(selectedNego)" [disabled]="isSending">
                   <i class="bi bi-check-circle-fill"></i> Accepter l'offre ({{ selectedNego.prixFinal }} MAD)
                 </button>
-                <button class="btn btn-outline-secondary btn-sm rounded-circle" title="Plus d'options">
+                <button class="btn btn-outline-secondary btn-sm rounded-circle flex-shrink-0"
+                  style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0;"
+                  title="Plus d'options">
                   <i class="bi bi-three-dots-vertical"></i>
                 </button>
               </div>
@@ -385,7 +393,12 @@
                   <div class="bubble shadow-sm">
                     <div class="bubble-header d-flex justify-content-between align-items-center mb-1">
                       <span class="sender-name">{{ m.sender === 'VENDEUR' ? 'Vous' : 'Acheteur' }}</span>
-                      <span class="bubble-time">{{ m.timestamp | date:'HH:mm' }}</span>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="bubble-time">{{ m.timestamp | date:'HH:mm' }}</span>
+                        <i *ngIf="m.sender === 'VENDEUR'" class="bi seen-check" [class.bi-check]="!m.seen"
+                          [class.bi-check-all]="m.seen" [class.text-seen]="m.seen"
+                          [title]="m.seen ? 'Vu à ' + (m.seenAt | date:'HH:mm') : 'Envoyé'"></i>
+                      </div>
                     </div>
                     <div class="bubble-content">{{ m.content }}</div>
                     <div *ngIf="m.price > 0" class="bubble-price mt-2 pt-2 border-top">
