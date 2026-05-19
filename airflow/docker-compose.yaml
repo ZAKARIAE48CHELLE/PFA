@@ -1,0 +1,46 @@
+services:
+  airflow:
+    image: apache/airflow:2.9.3
+    container_name: airflow
+    depends_on:
+      - airflow-postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-airbyte==3.7.0 apache-airflow-providers-postgres==5.11.0"
+      AIRFLOW_CONN_AIRBYTE_CONN: 'http://Yasmine.Isakrouhen%40emsi-edu.ma:4wIWbmq4xlGwFIuBipE5pqmB7LAqfubQ@airbyte-abctl-control-plane:80'
+      AIRFLOW_CONN_AURAMARKET_POSTGRES_CONN: 'postgresql://postgres:1708@auramarket-postgres:5432/auramarket_product'
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+    ports:
+      - "8080:8080"
+    command: bash -c "airflow db init && airflow users create --username admin --password admin --firstname admin --lastname admin --role Admin --email admin@example.com || true && airflow webserver & airflow scheduler"
+    restart: always
+    networks:
+      - airflow_default
+      - microservices_default
+      - kind
+  airflow-postgres:
+    image: postgres:15
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    ports:
+      - "5434:5432"
+    restart: always
+    networks:
+      - airflow_default
+
+networks:
+  airflow_default:
+    external: true
+  microservices_default:
+    external: true
+  kind:
+    external: true

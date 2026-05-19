@@ -143,18 +143,7 @@ public class AgentNegociation extends Agent {
             return build(negociationId, prixActuel, 0, "INVALID", "STABLE", roundActuel, false);
         }
 
-        // ── GARDE 3 : Sous le plancher ────────────────────────────────────────
         double epsilon = 0.05;
-        if (prixPropose < prixMin - epsilon) {
-            System.out.println("[GUARD 3] Sous plancher → contre-proposition prixMin=" + prixMin);
-            return build(negociationId, prixMin, prixActuel - prixMin, "AGGRESSIVE", "DECLINING", roundActuel, false);
-        }
-
-        // ── GARDE 4 : Au plancher (avec epsilon) ──────────────────────────────
-        if (prixPropose <= prixMin + epsilon) {
-            System.out.println("[GUARD 4] Au plancher → acceptation immédiate");
-            return build(negociationId, prixMin, prixActuel - prixMin, "ACCEPTED_AT_FLOOR", "IMPROVING", roundActuel, true);
-        }
 
         // ── GARDE 4b : Marge résiduelle nulle ────────────────────────────────
         if (prixActuel - prixPlancher <= epsilon) {
@@ -183,7 +172,7 @@ public class AgentNegociation extends Agent {
         String buyerBehavior = deriveBehavior(ecart);
         String buyerTrend    = deriveTrend(tendance);
 
-        System.out.println("[FUZZY INPUT] ecart=" + round2(ecart)
+        System.     out.println("[FUZZY INPUT] ecart=" + round2(ecart)
                 + "% | progression=" + round2(progression)
                 + " | tendance=" + round2(tendance)
                 + " | behavior=" + buyerBehavior);
