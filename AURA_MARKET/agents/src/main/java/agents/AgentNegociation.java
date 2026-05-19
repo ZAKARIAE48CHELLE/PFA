@@ -201,6 +201,11 @@ public class AgentNegociation extends Agent {
         String buyerBehavior = deriveBehavior(ecart);
         String buyerTrend    = deriveTrend(tendance);
 
+        System.     out.println("[FUZZY INPUT] ecart=" + round2(ecart)
+                + "% | progression=" + round2(progression)
+                + " | tendance=" + round2(tendance)
+                + " | behavior=" + buyerBehavior);
+
         // ── ÉTAPE 2 : Fuzzy inference ─────────────────────────────────────────
         double concessionRate = runFuzzyInference(ecart, progression, tendance);
 
