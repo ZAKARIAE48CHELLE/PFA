@@ -1,5 +1,4 @@
 version: '3.8'
-
 services:
   postgres:
     image: postgres:15-alpine
@@ -9,7 +8,6 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: 1708
-      # POSTGRES_DB is not used because we init 4 databases in init-db.sql
     volumes:
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
       - postgres_data:/var/lib/postgresql/data
@@ -25,15 +23,15 @@ services:
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@auramarket.com
       PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - ./pgadmin-servers.json:/pgadmin4/servers.json
     ports:
       - "5050:80"
     depends_on:
       - postgres
     restart: always
 
-  # We define the microservices here so we can run them via docker-compose later
-  # Currently configured to build from source
-  
   api-gateway:
     build: ./api-gateway
     container_name: auramarket-api-gateway
@@ -102,7 +100,7 @@ services:
     container_name: auramarket-agents
     ports:
       - "8085:8085"
-      - "1099:1099" # JADE platform port
+      - "1099:1099"
 
 volumes:
   postgres_data:
