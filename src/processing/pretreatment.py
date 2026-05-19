@@ -594,52 +594,39 @@ def run():
     frames = {}
 
     # ── Amazon (EUR)
-    if "amazon" in RAW_FILES:
-        print("▶ Amazon")
-        frames["amazon"] = apply_quality_rules(
-            normalise_amazon(load_json(RAW_FILES["amazon"])), "Amazon"
-        )
-        save(frames["amazon"], "amazon_clean")
+    print("▶ Amazon")
+    frames["amazon"] = apply_quality_rules(
+        normalise_amazon(load_json(RAW_FILES["amazon"])), "Amazon"
+    )
+    save(frames["amazon"], "amazon_clean")
 
     # ── CDiscount (EUR)
-    if "cdiscount" in RAW_FILES:
-        print("\n▶ CDiscount")
-        frames["cdiscount"] = apply_quality_rules(
-            normalise_cdiscount(load_json(RAW_FILES["cdiscount"])), "CDiscount"
-        )
-        save(frames["cdiscount"], "cdiscount_clean")
+    print("\n▶ CDiscount")
+    frames["cdiscount"] = apply_quality_rules(
+        normalise_cdiscount(load_json(RAW_FILES["cdiscount"])), "CDiscount"
+    )
+    save(frames["cdiscount"], "cdiscount_clean")
 
     # ── Avito (MAD)
-    if "avito" in RAW_FILES:
-        print("\n▶ Avito")
-        frames["avito"] = apply_quality_rules(
-            normalise_avito(load_json(RAW_FILES["avito"])), "Avito"
-        )
-        save(frames["avito"], "avito_clean")
+    # print("\n▶ Avito")
+    # frames["avito"] = apply_quality_rules(
+    #     normalise_avito(load_json(RAW_FILES["avito"])), "Avito"
+    # )
+    # save(frames["avito"], "avito_clean")
 
     # ── Jumia (MAD)
-    if "jumia" in RAW_FILES:
-        print("\n▶ Jumia")
-        frames["jumia"] = apply_quality_rules(
-            normalise_jumia(load_json(RAW_FILES["jumia"])), "Jumia"
-        )
-        save(frames["jumia"], "jumia_clean")
+    print("\n▶ Jumia")
+    frames["jumia"] = apply_quality_rules(
+        normalise_jumia(load_json(RAW_FILES["jumia"])), "Jumia"
+    )
+    save(frames["jumia"], "jumia_clean")
 
     # ── Steam (EUR)
-    if "steam" in RAW_FILES:
-        print("\n▶ Steam")
-        frames["steam"] = apply_quality_rules(
-            normalise_steam(load_json(RAW_FILES["steam"])), "Steam"
-        )
-        save(frames["steam"], "steam_clean")
-
-    # ── Fnac (EUR)
-    if "fnac" in RAW_FILES:
-        print("\n▶ Fnac")
-        frames["fnac"] = apply_quality_rules(
-            normalise_fnac(load_json(RAW_FILES["fnac"])), "Fnac"
-        )
-        save(frames["fnac"], "fnac_clean")
+    print("\n▶ Steam")
+    frames["steam"] = apply_quality_rules(
+        normalise_steam(load_json(RAW_FILES["steam"])), "Steam"
+    )
+    save(frames["steam"], "steam_clean")
 
     # ── Unified
     print("\n▶ Unified dataset")
