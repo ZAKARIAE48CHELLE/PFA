@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraMarket — Centre de Contrôle ETL</title>
+    <!-- Fonts & Icons -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+    <!-- Background glows -->
+    <div class="glow-bg glow-purple"></div>
+    <div class="glow-bg glow-cyan"></div>
+
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-bolt logo-icon animate-pulse"></i>
+                <div class="title-meta">
+                    <h1>AuraMarket</h1>
+                    <span>Orchestrateur & Centre de Contrôle ETL Dynamique</span>
+                </div>
+            </div>
+            <div class="connection-status">
+                <span class="status-indicator online"></span>
+                <span>API Orchestrateur : Port 5005 (En Ligne)</span>
+            </div>
+        </header>
+
+        <main class="dashboard-content">
+            <!-- Left Side: Control panel -->
+            <section class="left-panel">
+                <div class="glass-card control-card">
+                    <h2><i class="fa-solid fa-sliders accent-icon"></i>Configuration Ingestion</h2>
+                    <p class="section-desc">Entrez une URL d'un catalogue supporté (Jumia, Electroplanet, Steam, Avito,
+                        Amazon) pour démarrer l'automatisation ETL de bout en bout.</p>
+
+                    <form id="etl-trigger-form">
+                        <div class="input-group">
+                            <label for="target-url">Lien Catalogue / Recherche</label>
+                            <div class="input-with-icon">
+                                <i class="fa-solid fa-link input-icon"></i>
+                                <input type="url" id="target-url"
+                                    placeholder="https://www.jumia.ma/phones-tablets--smartphones/ ..." required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="input-group flex-1">
+                                <label for="scrape-limit">Limite Produits</label>
+                                <div class="input-with-icon">
+                                    <i class="fa-solid fa-hashtag input-icon"></i>
+                                    <input type="number" id="scrape-limit" value="20" min="5" max="200" required>
+                                </div>
+                            </div>
+
+                            <div class="input-group flex-1">
+                                <label>Mode d'Intégration</label>
+                                <div class="toggle-pills">
+                                    <input type="radio" id="mode-overwrite" name="ingest-mode" value="overwrite"
+                                        checked>
+                                    <label for="mode-overwrite" class="pill-label">Écraser</label>
+
+                                    <input type="radio" id="mode-append" name="ingest-mode" value="append">
+                                    <label for="mode-append" class="pill-label">Fusionner</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="btn-trigger" class="glow-btn">
+                            <i class="fa-solid fa-rocket btn-icon"></i> Lancer le Pipeline ETL
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Live Pipeline Visual Tracker -->
+                <div class="glass-card tracker-card">
+                    <h2><i class="fa-solid fa-diagram-next accent-icon"></i>Étapes du Pipeline</h2>
+
+                    <div class="pipeline-steps">
+                        <!-- Step 1 -->
+                        <div class="step-card" id="step-scraping" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-spider step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>1. Web Scraping Dynamique</h3>
+                                <p>Extraction rapide des données via playwright fallback.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div class="step-card" id="step-raw" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-box-archive step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>2. Archivage Brut MinIO</h3>
+                                <p>Sauvegarde du payload JSON brut avec horodatage unique.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div class="step-card" id="step-cleaning" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-broom-fluid step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>3. Nettoyage & Normalisation Schema</h3>
+                                <p>Harmonisation des devises, prix MAD et calcul des remises %.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+
+                        <!-- Step 4 -->
+                        <div class="step-card" id="step-processed" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-shield-halved step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>4. Archivage Propre Backup</h3>
+                                <p>Création d'un backup JSONL propre directement réintégrable.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+
+                        <!-- Step 5 -->
+                        <div class="step-card" id="step-active-upload" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-cloud-arrow-up step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>5. Chargement Canal Actif MinIO</h3>
+                                <p>Mise à jour du dataset actif pour Airbyte.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+
+                        <!-- Step 6 -->
+                        <div class="step-card" id="step-db-ingest" data-status="pending">
+                            <div class="step-icon-wrapper">
+                                <i class="fa-solid fa-database step-icon"></i>
+                                <div class="step-loader"></div>
+                            </div>
+                            <div class="step-info">
+                                <h3>6. Synchronisation Airbyte & Airflow</h3>
+                                <p>Insertion idempotente dans produits/offres PostgreSQL.</p>
+                            </div>
+                            <div class="step-badge">En Attente</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Terminal logs & Stats -->
+            <section class="right-panel">
+                <div class="glass-card terminal-card">
+                    <div class="terminal-header">
+                        <div class="terminal-controls">
+                            <span class="dot red"></span>
+                            <span class="dot yellow"></span>
+                            <span class="dot green"></span>
+                        </div>
+                        <div class="terminal-title">Terminal Console Orchestrateur</div>
+                        <div class="terminal-actions">
+                            <button id="btn-clear-logs" title="Effacer la console"><i
+                                    class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </div>
+                    <div class="terminal-body" id="log-console">
+                        <div class="log-line system-line">[SYSTEM] Console initialisée. Prêt à démarrer le processus
+                            ETL...</div>
+                    </div>
+                </div>
+
+                <!-- Stats summary overlay -->
+                <div class="glass-card stats-card">
+                    <h2><i class="fa-solid fa-chart-line accent-icon"></i>Statistiques Processus</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <span class="stat-label">Statut Global</span>
+                            <span class="stat-value text-purple" id="stat-status">IDLE</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Progression</span>
+                            <span class="stat-value text-cyan" id="stat-progress">0%</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Source Détectée</span>
+                            <span class="stat-value text-blue" id="stat-source">Aucune</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Lignes Traitées</span>
+                            <span class="stat-value text-green" id="stat-count">0</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Script loading -->
+    <script src="app.js"></script>
+</body>
+
+</html>

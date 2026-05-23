@@ -17,7 +17,7 @@ from airflow.operators.python import PythonOperator
 # CONFIG
 # ─────────────────────────────────────────────
 
-AIRBYTE_CONNECTION_ID = "c1daa3c4-a8ea-4f87-bad1-d6617454d020"
+AIRBYTE_CONNECTION_ID = "9899cb35-6497-4152-b0ca-4beb79b3297e"
 
 DB_URL = (
     "postgresql+psycopg2://postgres:1708"
