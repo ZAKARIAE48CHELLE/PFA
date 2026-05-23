@@ -1,0 +1,127 @@
+[
+  {
+    "titre": "Warhammer 40,000: Space Marine 2",
+    "prixInitial": 39.99,
+    "prixBase": 11.99,
+    "prixOffre": 11.99,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 70.02,
+        "monnaie": "EUR",
+        "dateCreation": "2026-05-23",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.4",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2183900/6483332f9ff37156d65222f822a8666919c80ff6/capsule_231x87_alt_assets_12_french.jpg?t=1779454963",
+    "link": "https://store.steampowered.com/app/2183900/Warhammer_40000_Space_Marine_2/",
+    "date": "2026-05-23",
+    "source": "Steam"
+  },
+  {
+    "titre": "Total War: WARHAMMER III",
+    "prixInitial": 49.99,
+    "prixBase": 7.49,
+    "prixOffre": 7.49,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 85.02,
+        "monnaie": "EUR",
+        "dateCreation": "2026-05-23",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.2",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1142710/capsule_231x87.jpg?t=1779441058",
+    "link": "https://store.steampowered.com/app/1142710/Total_War_WARHAMMER_III/",
+    "date": "2026-05-23",
+    "source": "Steam"
+  },
+  {
+    "titre": "Subnautica",
+    "prixInitial": 20.99,
+    "prixBase": 5.24,
+    "prixOffre": 5.24,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 75.04,
+        "monnaie": "EUR",
+        "dateCreation": "2026-05-23",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.85",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/264710/capsule_231x87.jpg?t=1777456112",
+    "link": "https://store.steampowered.com/app/264710/Subnautica/",
+    "date": "2026-05-23",
+    "source": "Steam"
+  },
+  {
+    "titre": "Red Dead Redemption 2",
+    "prixInitial": 59.99,
+    "prixBase": 14.99,
+    "prixOffre": 14.99,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 75.01,
+        "monnaie": "EUR",
+        "dateCreation": "2026-05-23",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.55",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1174180/capsule_231x87.jpg?t=1759502961",
+    "link": "https://store.steampowered.com/app/1174180/Red_Dead_Redemption_2/",
+    "date": "2026-05-23",
+    "source": "Steam"
+  },
+  {
+    "titre": "NBA 2K26",
+    "prixInitial": 69.99,
+    "prixBase": 9.79,
+    "prixOffre": 9.79,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 86.01,
+        "monnaie": "EUR",
+        "dateCreation": "2026-05-23",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "3.6",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3472040/8496e0023f3b24c9bf87e1459cb9651f5a7a6732/capsule_231x87_alt_assets_5.jpg?t=1778857348",
+    "link": "https://store.steampowered.com/app/3472040/NBA_2K26/",
+    "date": "2026-05-23",
+    "source": "Steam"
+  }
+]

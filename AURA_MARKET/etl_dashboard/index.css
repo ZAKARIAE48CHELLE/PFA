@@ -221,7 +221,8 @@ body {
     font-size: 15px;
 }
 
-.input-with-icon input {
+.input-with-icon input,
+.input-with-icon select {
     width: 100%;
     background: rgba(0, 0, 0, 0.4);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -230,9 +231,22 @@ body {
     color: var(--text-main);
     font-size: 14px;
     transition: all 0.25s ease;
+    cursor: pointer;
 }
 
-.input-with-icon input:focus {
+.input-with-icon select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+}
+
+.input-with-icon select option {
+    background-color: var(--bg-color);
+    color: var(--text-main);
+}
+
+.input-with-icon input:focus,
+.input-with-icon select:focus {
     outline: none;
     border-color: var(--accent-purple);
     background: rgba(0, 0, 0, 0.6);

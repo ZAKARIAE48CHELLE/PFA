@@ -1,5 +1,14 @@
 import os
 import sys
+
+# Add project root and scraper path to sys.path to prevent import errors
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+SRC_DIR = os.path.dirname(CURRENT_DIR)
+ROOT_DIR = os.path.dirname(SRC_DIR)
+
+sys.path.insert(0, ROOT_DIR)
+sys.path.insert(0, os.path.join(SRC_DIR, "scrapers"))
+
 import json
 import time
 import uuid
@@ -177,12 +186,20 @@ def run_pipeline_thread(url: str, limit: int, mode: str):
             
         log.info(f"[*] Saved raw data locally to {raw_local_path}")
         
-        # Upload raw to MinIO
+        # Upload raw to MinIO structured layout (Bronze Landing Zone & Archive)
         s3 = get_minio_client()
-        raw_s3_key = f"archive/raw/{raw_filename}"
-        log.info(f"[*] Uploading raw scrape to MinIO at key '{raw_s3_key}'...")
-        s3.upload_file(raw_local_path, BUCKET_NAME, raw_s3_key)
-        log.info("[+] Raw archive successfully saved in MinIO.")
+        
+        # 1. Bronze Layer (Landing Zone)
+        bronze_key = f"bronze/raw/{source.lower()}/{raw_filename}"
+        log.info(f"[*] Registering in Bronze Layer: '{bronze_key}'...")
+        s3.upload_file(raw_local_path, BUCKET_NAME, bronze_key)
+        
+        # 2. Archive Cold backup
+        archive_raw_key = f"archive/raw/{source.lower()}/{raw_filename}"
+        log.info(f"[*] Uploading Raw Cold Backup to: '{archive_raw_key}'...")
+        s3.upload_file(raw_local_path, BUCKET_NAME, archive_raw_key)
+        
+        log.info("[+] Raw dataset successfully structured in MinIO Bronze & Archive.")
         
         # --- STAGE 3: CLEANING & MERGING ---
         pipeline_state["status"] = "CLEANING"
@@ -232,7 +249,7 @@ def run_pipeline_thread(url: str, limit: int, mode: str):
         pipeline_state["progress"] = 55
         log.info("[STAGE 4/6] Creating processed clean backup file...")
         
-        processed_filename = f"unified_{timestamp}.jsonl"
+        processed_filename = f"unified_{source.lower()}_{timestamp}.jsonl"
         processed_local_path = os.path.join(DATA_PROCESSED, processed_filename)
         
         # Save timestamped JSONL copy
@@ -240,29 +257,45 @@ def run_pipeline_thread(url: str, limit: int, mode: str):
             for item in merged_records:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
                 
-        # Upload processed archive to MinIO
-        processed_s3_key = f"archive/processed/{processed_filename}"
-        log.info(f"[*] Uploading clean backup JSONL to MinIO at '{processed_s3_key}'...")
-        s3.upload_file(processed_local_path, BUCKET_NAME, processed_s3_key)
-        log.info("[+] Processed backup successfully saved in MinIO.")
+        # Upload processed to MinIO structured layout (Silver Clean Zone & Archive)
+        
+        # 1. Silver Layer (Clean Zone)
+        silver_key = f"silver/processed/{source.lower()}/{processed_filename}"
+        log.info(f"[*] Registering in Silver Layer: '{silver_key}'...")
+        s3.upload_file(processed_local_path, BUCKET_NAME, silver_key)
+        
+        # 2. Archive Cold backup
+        archive_processed_key = f"archive/processed/{source.lower()}/{processed_filename}"
+        log.info(f"[*] Uploading Processed Cold Backup to: '{archive_processed_key}'...")
+        s3.upload_file(processed_local_path, BUCKET_NAME, archive_processed_key)
+        
+        log.info("[+] Processed dataset successfully structured in MinIO Silver & Archive.")
         
         # --- STAGE 5: MAIN PIPELINE INGESTION ---
         pipeline_state["status"] = "MINIO_UPLOAD"
         pipeline_state["progress"] = 70
         log.info("[STAGE 5/6] Registering active unified dataset for warehouse pipeline...")
         
-        # Deleting old unified_dataset.json from MinIO to prevent cursor state blocks
-        active_key = "unified_dataset.json"
-        try:
-            s3.head_object(Bucket=BUCKET_NAME, Key=active_key)
-            log.info(f"[*] Deleting old active key '{active_key}' from MinIO...")
-            s3.delete_object(Bucket=BUCKET_NAME, Key=active_key)
-        except Exception:
-            pass
+        # Deleting old active keys to prevent cursor state blocks
+        active_keys = ["unified_dataset.json", "gold/active/unified_dataset.json"]
+        for key in active_keys:
+            try:
+                s3.head_object(Bucket=BUCKET_NAME, Key=key)
+                log.info(f"[*] Deleting old active key '{key}' from MinIO...")
+                s3.delete_object(Bucket=BUCKET_NAME, Key=key)
+            except Exception:
+                pass
             
-        log.info(f"[*] Uploading active JSONL payload under key '{active_key}'...")
-        s3.upload_file(target_jsonl_path, BUCKET_NAME, active_key)
-        log.info("[+] Active dataset loaded in MinIO. Ingestion channel is ready.")
+        # 1. Gold Layer (Active Store)
+        gold_key = "gold/active/unified_dataset.json"
+        log.info(f"[*] Uploading to Gold Layer: '{gold_key}'...")
+        s3.upload_file(target_jsonl_path, BUCKET_NAME, gold_key)
+        
+        # 2. Backward Compatibility Key (Root path required by Airbyte Source config)
+        log.info("[*] Uploading root compatibility key 'unified_dataset.json'...")
+        s3.upload_file(target_jsonl_path, BUCKET_NAME, "unified_dataset.json")
+        
+        log.info("[+] Active dataset loaded in MinIO Gold Layer and Root. Ingestion channel is ready.")
         
         # --- STAGE 6: DATABASE INGESTION ---
         pipeline_state["status"] = "DATABASE_INGESTION"

@@ -604,6 +604,82 @@ def import_dataset():
     print("Import completed successfully!")
 
 
+def sync_airbyte_data():
+    """
+    Synchronizes the scraped data from MinIO to PostgreSQL.
+    Attempts to trigger the Airbyte sync connection, but will immediately
+    fall back to a direct, ultra-fast S3-to-PostgreSQL Pandas load if Airbyte
+    is bypassed, fails, or takes too long (timeout).
+    """
+    import os
+    import time
+    import boto3
+    import pandas as pd
+    import json
+    from sqlalchemy import create_engine
+    from airflow.providers.airbyte.hooks.airbyte import AirbyteHook
+    from airflow.exceptions import AirflowException
+
+    # Check environment variable for bypass, default to True for maximum speed and reliability
+    bypass_airbyte = os.environ.get("BYPASS_AIRBYTE", "True").strip().lower() == "true"
+    
+    def run_direct_load(reason):
+        print(f"⚠️ Falling back to Direct MinIO S3 Load because: {reason}")
+        try:
+            s3 = boto3.client(
+                's3',
+                endpoint_url='http://minio:9000',
+                aws_access_key_id='admin',
+                aws_secret_access_key='admin123'
+            )
+            bucket = 'auramarket-raw'
+            key = 'unified_dataset.json'
+            
+            print(f"Fetching '{key}' from MinIO...")
+            obj = s3.get_object(Bucket=bucket, Key=key)
+            lines = obj['Body'].read().decode('utf-8', errors='ignore').splitlines()
+            records = [json.loads(line) for line in lines if line.strip()]
+            
+            print(f"Loaded {len(records)} records from MinIO S3.")
+            if not records:
+                print("No records to sync. Creating empty stream table.")
+                df = pd.DataFrame()
+            else:
+                df = pd.DataFrame(records)
+                
+            engine = create_engine(DB_URL)
+            print("Writing to public.auramarket_stream table...")
+            df.to_sql('auramarket_stream', engine, if_exists='replace', index=False)
+            print("✅ Direct MinIO-to-PostgreSQL sync completed successfully!")
+        except Exception as ex:
+            print(f"❌ Direct load fallback failed: {ex}")
+            raise ex
+
+    if bypass_airbyte:
+        run_direct_load("BYPASS_AIRBYTE environment variable is set to True.")
+        return
+
+    print("Attempting to trigger Airbyte sync connection...")
+    try:
+        hook = AirbyteHook(airbyte_conn_id="airbyte_conn")
+        job_object = hook.submit_sync_connection(connection_id=AIRBYTE_CONNECTION_ID)
+        
+        if hook.api_type == "config":
+            job_id = job_object.json()["job"]["id"]
+        else:
+            job_id = job_object.json()["jobId"]
+            
+        print(f"Airbyte sync triggered successfully. Job ID: {job_id}. Polling with 30s timeout...")
+        
+        # Wait for job to finish with a short timeout (30 seconds)
+        hook.wait_for_job(job_id=job_id, wait_seconds=5, timeout=30)
+        print("✅ Airbyte sync job completed successfully!")
+        
+    except Exception as e:
+        print(f"Airbyte sync failed, timed out, or connection refused: {e}")
+        run_direct_load(f"Airbyte sync failed/timed out: {e}")
+
+
 # ─────────────────────────────────────────────
 # DAG
 # ─────────────────────────────────────────────
@@ -629,27 +705,14 @@ with DAG(
 ) as dag:
 
     # ─────────────────────────
-    # AIRBYTE
+    # DYNAMIC SYNCRONIZATION (Hybrid / Fallback)
     # ─────────────────────────
 
-    trigger_sync = AirbyteTriggerSyncOperator(
+    sync_data = PythonOperator(
 
-        task_id="trigger_airbyte_sync",
+        task_id="sync_airbyte_data",
 
-        airbyte_conn_id="airbyte_conn",
-
-        connection_id=AIRBYTE_CONNECTION_ID,
-
-        asynchronous=True,
-    )
-
-    wait_for_sync = AirbyteJobSensor(
-
-        task_id="wait_for_airbyte_sync",
-
-        airbyte_conn_id="airbyte_conn",
-
-        airbyte_job_id=trigger_sync.output,
+        python_callable=sync_airbyte_data,
     )
 
     # ─────────────────────────
@@ -698,8 +761,7 @@ with DAG(
     )
 
     (
-        trigger_sync
-        >> wait_for_sync
+        sync_data
         >> preprocess_and_generate
         >> import_data
         >> validate_data

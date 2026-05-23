@@ -4,11 +4,30 @@ const API_BASE = "http://localhost:5005";
 
 // DOM Elements
 const form = document.getElementById("etl-trigger-form");
+const sourceSelect = document.getElementById("scraper-source");
 const urlInput = document.getElementById("target-url");
 const limitInput = document.getElementById("scrape-limit");
 const btnTrigger = document.getElementById("btn-trigger");
 const btnClearLogs = document.getElementById("btn-clear-logs");
 const logConsole = document.getElementById("log-console");
+
+// Preconfigured URLs for Scrapers
+const preconfiguredUrls = {
+    amazon: "https://www.amazon.fr/-/en/gp/new-releases/?ref_=nav_cs_newreleases",
+    jumia: "https://www.jumia.ma/phones-tablets--smartphones/",
+    avito: "https://www.avito.ma/fr/maroc/ordinateurs_portables-à_vendre",
+    electroplanet: "https://www.electroplanet.ma/electromenager.html",
+    steam: "https://store.steampowered.com/search/?specials=1"
+};
+
+// Handle scraper selection change to autofill URL
+sourceSelect.addEventListener("change", (e) => {
+    const selected = e.target.value;
+    if (preconfiguredUrls[selected]) {
+        urlInput.value = preconfiguredUrls[selected];
+        writeLog(`[SYSTEM] Sélection : ${selected.toUpperCase()}. URL automatiquement configurée.`, "system");
+    }
+});
 
 // Stats Elements
 const statStatus = document.getElementById("stat-status");

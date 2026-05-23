@@ -44,11 +44,26 @@
 
                     <form id="etl-trigger-form">
                         <div class="input-group">
+                            <label for="scraper-source">Source du Scraper / Site Web</label>
+                            <div class="input-with-icon">
+                                <i class="fa-solid fa-globe input-icon"></i>
+                                <select id="scraper-source" required>
+                                    <option value="" disabled selected>-- Sélectionner un site web --</option>
+                                    <option value="amazon">Amazon.fr (Hot New Releases)</option>
+                                    <option value="jumia">Jumia.ma (Smartphones & Tablettes)</option>
+                                    <option value="avito">Avito.ma (Ordinateurs Portables)</option>
+                                    <option value="electroplanet">Electroplanet.ma (Électroménager)</option>
+                                    <option value="steam">Steam (Gaming Specials)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
                             <label for="target-url">Lien Catalogue / Recherche</label>
                             <div class="input-with-icon">
                                 <i class="fa-solid fa-link input-icon"></i>
                                 <input type="url" id="target-url"
-                                    placeholder="https://www.jumia.ma/phones-tablets--smartphones/ ..." required>
+                                    placeholder="Sélectionnez un site ou entrez une URL personnalisée..." required>
                             </div>
                         </div>
 
