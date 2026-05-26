@@ -149,8 +149,6 @@ public class AgentNegociation extends Agent {
             return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "INVALID", "STABLE", roundActuel, false, prixPlancher), prixPlancher);
         }
 
-<<<<<<< HEAD
-=======
         // ── GARDE 3 : Sous le plancher ────────────────────────────────────────
         System.out.println("[GUARD CHECK]"
             + " prixPropose=" + prixPropose
@@ -192,7 +190,6 @@ public class AgentNegociation extends Agent {
             return assertSellerFloor(buildSafe(negociationId, prixPlancher, prixActuel - prixPlancher, "ACCEPTED_AT_FLOOR", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
         }
 
->>>>>>> ef82970c94b0e1568c81c113e0ba5876882f23c0
         // ── GARDE 4b : Marge résiduelle nulle ────────────────────────────────
         if (prixActuel - prixPlancher <= epsilon) {
             System.out.println("[GUARD 4b] Marge résiduelle nulle → attente acheteur sur prixPlancher=" + prixPlancher);
