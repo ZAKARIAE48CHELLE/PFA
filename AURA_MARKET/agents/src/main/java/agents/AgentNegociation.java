@@ -118,43 +118,50 @@ public class AgentNegociation extends Agent {
 
         System.out.println("\n[AgentNegociation] ══════════════════════════════════");
         System.out.println("[AgentNegociation] Round " + roundActuel + "/" + roundsMax);
-        System.out.println("[FLOOR_CHECK] prixActuel=" + prixActuel 
-            + " prixMin=" + prixPlancher 
-            + " prixPropose=" + prixPropose);
+        System.out.println("[FLOOR_CHECK] prixActuel=" + prixActuel
+                + " prixMin=" + prixPlancher
+                + " prixPropose=" + prixPropose);
 
         if (prixPlancher <= 0 || prixPlancher > prixActuel + epsilon) {
-            System.err.println("[GUARD 0b] prixPlancher invalide : " + prixPlancher + " (prixActuel=" + prixActuel + ")");
-            return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "INVALID_CONFIG", "STABLE", roundActuel, true, prixPlancher), prixPlancher);
+            System.err
+                    .println("[GUARD 0b] prixPlancher invalide : " + prixPlancher + " (prixActuel=" + prixActuel + ")");
+            return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "INVALID_CONFIG", "STABLE", roundActuel,
+                    true, prixPlancher), prixPlancher);
         }
 
         // ── GARDE 5 : Acheteur au-dessus du prix actuel ──────────────────────
         if (prixPropose >= prixActuel - epsilon) {
             System.out.println("[GUARD 5] prixPropose >= prixActuel");
             if (prixPropose >= prixPlancher) {
-                return assertSellerFloor(buildSafe(negociationId, prixPropose, 0, "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
+                return assertSellerFloor(buildSafe(negociationId, prixPropose, 0, "ACCEPTED", "IMPROVING", roundActuel,
+                        true, prixPlancher), prixPlancher);
             } else {
-                return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "AGGRESSIVE_BUYER", "DECLINING", roundActuel, false, prixPlancher), prixPlancher);
+                return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "AGGRESSIVE_BUYER", "DECLINING",
+                        roundActuel, false, prixPlancher), prixPlancher);
             }
         }
 
         // ── GARDE 1 : Dépassement rounds ─────────────────────────────────────
         if (roundActuel > roundsMax) {
             System.err.println("[GUARD 1] Dépassement roundsMax — clôture forcée");
-            return assertSellerFloor(buildSafe(negociationId, prixPlancher, prixActuel - prixPlancher, "TIMEOUT", "STABLE", roundActuel, true, prixPlancher), prixPlancher);
+            return assertSellerFloor(buildSafe(negociationId, prixPlancher, prixActuel - prixPlancher, "TIMEOUT",
+                    "STABLE", roundActuel, true, prixPlancher), prixPlancher);
         }
 
         // ── GARDE 2 : Offre invalide ──────────────────────────────────────────
         if (prixPropose <= 0) {
             System.err.println("[GUARD 2] prixPropose invalide : " + prixPropose);
-            return assertSellerFloor(buildSafe(negociationId, prixActuel, 0, "INVALID", "STABLE", roundActuel, false, prixPlancher), prixPlancher);
+            return assertSellerFloor(
+                    buildSafe(negociationId, prixActuel, 0, "INVALID", "STABLE", roundActuel, false, prixPlancher),
+                    prixPlancher);
         }
 
         // ── GARDE 3 : Sous le plancher ────────────────────────────────────────
         System.out.println("[GUARD CHECK]"
-            + " prixPropose=" + prixPropose
-            + " prixPlancher=" + prixPlancher  
-            + " diff=" + (prixPropose - prixPlancher)
-            + " garde3=" + (prixPropose < prixPlancher - epsilon));
+                + " prixPropose=" + prixPropose
+                + " prixPlancher=" + prixPlancher
+                + " diff=" + (prixPropose - prixPlancher)
+                + " garde3=" + (prixPropose < prixPlancher - epsilon));
 
         if (prixPropose < prixPlancher - epsilon) {
             System.out.println("[GUARD 3] Offre sous prixMin → seller resistance. No real concession.");
@@ -176,24 +183,26 @@ public class AgentNegociation extends Agent {
             resistancePrice = Math.max(prixPlancher, resistancePrice);
 
             return assertSellerFloor(buildSafe(negociationId, resistancePrice,
-                prixActuel - resistancePrice,
-                "AGGRESSIVE_BUYER",
-                "DECLINING",
-                roundActuel,
-                false,
-                prixPlancher), prixPlancher);
+                    prixActuel - resistancePrice,
+                    "AGGRESSIVE_BUYER",
+                    "DECLINING",
+                    roundActuel,
+                    false,
+                    prixPlancher), prixPlancher);
         }
 
         // ── GARDE 4 : Au plancher (avec epsilon) ──────────────────────────────
         if (prixPropose <= prixPlancher + epsilon) {
             System.out.println("[GUARD 4] Au plancher → acceptation immédiate");
-            return assertSellerFloor(buildSafe(negociationId, prixPlancher, prixActuel - prixPlancher, "ACCEPTED_AT_FLOOR", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
+            return assertSellerFloor(buildSafe(negociationId, prixPlancher, prixActuel - prixPlancher,
+                    "ACCEPTED_AT_FLOOR", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
         }
 
         // ── GARDE 4b : Marge résiduelle nulle ────────────────────────────────
         if (prixActuel - prixPlancher <= epsilon) {
             System.out.println("[GUARD 4b] Marge résiduelle nulle → attente acheteur sur prixPlancher=" + prixPlancher);
-            return assertSellerFloor(buildSafe(negociationId, prixPlancher, 0, "FLOOR_REACHED", "STABLE", roundActuel, (roundActuel >= roundsMax), prixPlancher), prixPlancher);
+            return assertSellerFloor(buildSafe(negociationId, prixPlancher, 0, "FLOOR_REACHED", "STABLE", roundActuel,
+                    (roundActuel >= roundsMax), prixPlancher), prixPlancher);
         }
 
         // ── ÉTAPE 1 : Variables fuzzy ─────────────────────────────────────────
@@ -267,12 +276,12 @@ public class AgentNegociation extends Agent {
         if (roundActuel >= roundsMax) {
             if (prixPropose >= prixPlancher) {
                 return assertSellerFloor(buildSafe(negociationId, prixPropose, prixActuel - prixPropose,
-                    "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
+                        "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
             } else {
                 double finalRefusal = prixPlancher + Math.max(100.0, (prixActuel - prixPlancher) * 0.08);
                 finalRefusal = Math.min(finalRefusal, prixActuel);
                 return assertSellerFloor(buildSafe(negociationId, finalRefusal, prixActuel - finalRefusal,
-                    "FINAL_REFUSAL", "DECLINING", roundActuel, true, prixPlancher), prixPlancher);
+                        "FINAL_REFUSAL", "DECLINING", roundActuel, true, prixPlancher), prixPlancher);
             }
         }
 
@@ -293,21 +302,22 @@ public class AgentNegociation extends Agent {
         if (margeInitiale > 0) {
             double ecartRelatif = ecartRestant / margeInitiale;
 
-            // Si l'écart restant est < 5% de la marge initiale AND prixPropose >= prixPlancher → accepter
+            // Si l'écart restant est < 5% de la marge initiale AND prixPropose >=
+            // prixPlancher → accepter
             if (ecartRelatif > 0 && ecartRelatif < 0.05 && prixPropose >= prixPlancher) {
-                System.out.println("[CONVERGENCE] Écart résiduel " 
-                    + round2(ecartRelatif * 100) + "% < 5% → acceptation");
+                System.out.println("[CONVERGENCE] Écart résiduel "
+                        + round2(ecartRelatif * 100) + "% < 5% → acceptation");
                 return assertSellerFloor(buildSafe(negociationId, prixPropose, prixActuel - prixPropose,
-                             "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
+                        "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
             }
         }
 
         // Si l'écart absolu est < 10 MAD et prixPropose >= prixPlancher → accepter
         if (ecartRestant > 0 && ecartRestant < 10.0 && prixPropose >= prixPlancher) {
-            System.out.println("[CONVERGENCE] Écart absolu " 
-                + round2(ecartRestant) + " MAD < 10 MAD → acceptation");
+            System.out.println("[CONVERGENCE] Écart absolu "
+                    + round2(ecartRestant) + " MAD < 10 MAD → acceptation");
             return assertSellerFloor(buildSafe(negociationId, prixPropose, prixActuel - prixPropose,
-                         "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
+                    "ACCEPTED", "IMPROVING", roundActuel, true, prixPlancher), prixPlancher);
         }
 
         // ── ÉTAPE 7 : Clamp absolu ────────────────────────────────────────────
@@ -317,12 +327,12 @@ public class AgentNegociation extends Agent {
         nouveauPrix = Math.min(prixActuel, nouveauPrix);
 
         System.out.println("[NEGO DEBUG]"
-            + " ecart=" + ecart
-            + " concessionRate=" + concessionRate  
-            + " marge=" + marge
-            + " concession=" + concession
-            + " candidat=" + candidat
-            + " apresProtection=" + nouveauPrix);
+                + " ecart=" + ecart
+                + " concessionRate=" + concessionRate
+                + " marge=" + marge
+                + " concession=" + concession
+                + " candidat=" + candidat
+                + " apresProtection=" + nouveauPrix);
 
         // ── ÉTAPE 8 : Détection blocage ───────────────────────────────────────
         boolean isFinalOffer = (nouveauPrix >= prixActuel);
@@ -481,23 +491,29 @@ public class AgentNegociation extends Agent {
     }
 
     private double roundToNatural(double price) {
-        if (price < 100)  return Math.round(price * 10.0) / 10.0;
-        if (price < 500)  return Math.round(price / 5.0)  * 5.0;
-        if (price < 2000) return Math.round(price / 10.0) * 10.0;
+        if (price < 100)
+            return Math.round(price * 10.0) / 10.0;
+        if (price < 500)
+            return Math.round(price / 5.0) * 5.0;
+        if (price < 2000)
+            return Math.round(price / 10.0) * 10.0;
         return Math.round(price / 50.0) * 50.0;
     }
 
     private double roundUpToNatural(double price) {
-        if (price < 100) return Math.ceil(price * 10.0) / 10.0;
-        if (price < 500) return Math.ceil(price / 5.0) * 5.0;
-        if (price < 2000) return Math.ceil(price / 10.0) * 10.0;
+        if (price < 100)
+            return Math.ceil(price * 10.0) / 10.0;
+        if (price < 500)
+            return Math.ceil(price / 5.0) * 5.0;
+        if (price < 2000)
+            return Math.ceil(price / 10.0) * 10.0;
         return Math.ceil(price / 50.0) * 50.0;
     }
 
     private Map<String, Object> buildSafe(String id, double nouveauPrix, double concession,
-                                          String behavior, String trend,
-                                          int round, boolean finalOffer,
-                                          double prixMin) {
+            String behavior, String trend,
+            int round, boolean finalOffer,
+            double prixMin) {
         nouveauPrix = Math.max(prixMin, nouveauPrix);
         double rounded = roundToNatural(nouveauPrix);
         if (rounded < prixMin) {
