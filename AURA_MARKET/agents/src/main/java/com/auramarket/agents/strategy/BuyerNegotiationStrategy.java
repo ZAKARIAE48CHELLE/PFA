@@ -8,26 +8,39 @@ public class BuyerNegotiationStrategy {
      * - Round 2+: increase previous offer based on Trend
      * - Clamp with prixCible. Never exceed prixCible.
      */
-    public static double calculateNextOffer(double prixCible, double prixActuel, String buyerTrend, int round, double derniereOffre) {
+    public static double calculateNextOffer(
+            double prixCible, double prixActuel,
+            String sellerTrend, int roundActuel,
+            double derniereOffre) {
+
         double offre;
 
-        if (round <= 1) {
+        if (roundActuel == 1) {
+            // Round 1 : toujours agressif à 72% du prix actuel
             offre = prixActuel * 0.72;
+            // Si 72% > budget → commencer à 88% du budget
+            if (offre >= prixCible) {
+                offre = prixCible * 0.88;
+            }
         } else {
-            double mult = switch (buyerTrend != null ? buyerTrend.toUpperCase() : "STABLE") {
+            // Rounds suivants : monter progressivement
+            // mais ne jamais sauter directement au budget
+            String trend = sellerTrend != null ? sellerTrend.toUpperCase() : "STABLE";
+            double multiplier = switch (trend) {
                 case "DECLINING"  -> 1.03;
                 case "IMPROVING"  -> 1.07;
-                default           -> 1.05; // STABLE
+                default           -> 1.05;
             };
-            offre = derniereOffre * mult;
+            offre = derniereOffre * multiplier;
         }
 
-        // Final absolute clamping
-        double clampedOffre = Math.min(offre, prixCible);
-        return round2(clampedOffre);
+        return roundToNatural(Math.min(offre, prixCible));
     }
 
-    private static double round2(double val) {
-        return Math.round(val * 100.0) / 100.0;
+    public static double roundToNatural(double price) {
+        if (price < 100)  return Math.round(price);
+        if (price < 500)  return Math.round(price / 5.0)  * 5.0;
+        if (price < 2000) return Math.round(price / 10.0) * 10.0;
+        return Math.round(price / 50.0) * 50.0;
     }
 }

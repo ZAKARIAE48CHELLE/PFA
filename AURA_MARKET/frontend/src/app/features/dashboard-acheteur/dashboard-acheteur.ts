@@ -5,7 +5,8 @@ import { ProductService, Produit, Offre } from '../../core/services/product.serv
 import { NegotiationService, Negociation, MessageNegociation } from '../../core/services/negotiation.service';
 import { CartService } from '../../core/services/cart.service';
 import { Router, RouterModule } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-dashboard-acheteur',
@@ -31,17 +32,23 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
   sessionId = 'session_' + Math.random().toString(36).substring(7);
   negociationTerminee = false;
   prixFinal: number | undefined;
+  
+  private messageSubscription?: Subscription;
+  private seenSubscription?: Subscription;
+  private currentUserId = '';
 
   private negoService = inject(NegotiationService);
   private productService = inject(ProductService);
   private cartService = inject(CartService);
   private router = inject(Router);
+  private authService = inject(AuthService);
   messages: MessageNegociation[] = [];
   newMessagePrice: number | undefined;
   newMessageText: string = '';
   activeTab: 'MANUAL' | 'AUTO' = 'MANUAL';
 
   ngOnInit() {
+    this.currentUserId = this.authService.currentUserValue?.id || '';
     this.loadData();
   }
 
@@ -71,13 +78,16 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
       p: this.productService.getProduits()
     }).subscribe({
       next: ({ n, p }) => {
-        this.negociations = n;
+        this.negociations = n.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
         this.produits = p;
 
         if (this.selectedNego) {
           const updated = n.find(x => x.id === this.selectedNego!.id);
           if (updated) {
             this.selectedNego = updated;
+            if (updated.mode) {
+              this.activeTab = updated.mode as 'MANUAL' | 'AUTO';
+            }
           }
         } else if (n.length > 0) {
           this.selectNego(n[0]);
@@ -117,12 +127,146 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
     this.selectedNego = nego;
     this.negociationTerminee = false;
     this.loadMessages(nego.id);
+    this.setupWebSocket(nego.id);
+    if (nego.mode) {
+      this.activeTab = nego.mode as 'MANUAL' | 'AUTO';
+    }
+  }
+
+  chooseMode(mode: 'MANUAL' | 'AUTO') {
+    if (!this.selectedNego || this.isSending) return;
+    this.isSending = true;
+    this.negoService.updateMode(this.selectedNego.id, mode).subscribe({
+      next: (updatedNego) => {
+        this.selectedNego!.mode = mode;
+        this.activeTab = mode;
+        this.isSending = false;
+        this.showStatus(`Mode de négociation ${mode === 'MANUAL' ? 'manuel' : 'automatique'} sélectionné.`);
+        this.loadData();
+      },
+      error: (err) => {
+        console.error('Error selecting mode:', err);
+        this.showStatus("Impossible de choisir le mode de négociation.", 'danger');
+        this.isSending = false;
+      }
+    });
+  }
+
+  private setupWebSocket(negoId: string) {
+    if (this.messageSubscription) this.messageSubscription.unsubscribe();
+    if (this.seenSubscription) this.seenSubscription.unsubscribe();
+
+    this.messageSubscription = this.negoService.subscribeToNegotiation(negoId).subscribe(msg => {
+      if (!this.messages.some(m => m.id === msg.id)) {
+        this.messages.push(msg);
+        this.scrollToBottom();
+        // If message is from others and not seen, mark as seen
+        if (msg.sender !== 'ACHETEUR' && !msg.seen) {
+          this.markMessageAsSeen(msg);
+        }
+        if (msg.sender !== 'ACHETEUR') {
+          this.showStatus(`Nouveau message de ${msg.sender === 'VENDEUR' ? 'Vendeur' : 'Système'}`);
+        }
+        if (msg.sender === 'SYSTEM') {
+          this.loadData();
+        }
+      }
+    });
+
+    this.seenSubscription = this.negoService.subscribeToSeenEvents(negoId).subscribe(msg => {
+      const existing = this.messages.find(m => m.id === msg.id);
+      if (existing) {
+        existing.seen = true;
+        existing.seenAt = msg.seenAt;
+      }
+    });
+  }
+
+  private markMessageAsSeen(msg: MessageNegociation) {
+    if (msg.id) {
+      this.negoService.markAsSeen(msg.id).subscribe();
+    }
   }
 
   loadMessages(negoId: string) {
     this.negoService.getMessages(negoId).subscribe(m => {
       this.messages = m;
+      // Mark unread messages as seen
+      m.filter(msg => msg.sender !== 'ACHETEUR' && !msg.seen).forEach(msg => this.markMessageAsSeen(msg));
     });
+  }
+
+  handleAutoResult(result: any, prixActuel: number) {
+    if (result.status === 'INVALID_BUDGET') {
+      const contentStr = result.message || result.reponse || `Votre budget de ${this.autoNegoTarget} MAD est inférieur au prix minimum acceptable. La négociation automatique ne peut pas aboutir.`;
+      const msg: MessageNegociation = {
+        negociationId: this.selectedNego!.id,
+        sender: 'SYSTEM',
+        content: contentStr,
+        price: prixActuel,
+        timestamp: new Date().toISOString()
+      };
+      const existingInvalidCount = this.messages.filter(m => m.sender === 'SYSTEM' && m.content.includes('est inférieur au prix minimum')).length;
+      this.messages.push(msg);
+      this.negoService.saveMessage(msg).subscribe({
+        next: () => {
+          if (existingInvalidCount + 1 >= 3) {
+            this.negoService.closeNegociation(this.selectedNego!.id).subscribe({
+              next: () => this.loadData()
+            });
+          }
+        }
+      });
+      return;
+    }
+
+    if (!result.trace) return;
+
+    // Injecter chaque round comme messages alternés
+    result.trace.forEach((round: any, index: number) => {
+      // Message acheteur (IA)
+      setTimeout(() => {
+        const msg: MessageNegociation = {
+          negociationId: this.selectedNego!.id,
+          sender: 'AGENT_ACHETEUR',
+          content: round.buyerMessage,
+          price: round.buyerOffer,
+          round: round.round,
+          timestamp: new Date().toISOString()
+        };
+        this.messages.push(msg);
+      }, index * 800);
+
+      // Message vendeur
+      setTimeout(() => {
+        const msg: MessageNegociation = {
+          negociationId: this.selectedNego!.id,
+          sender: 'AGENT_VENDEUR',
+          content: round.sellerMessage,
+          price: round.sellerResponse,
+          round: round.round,
+          timestamp: new Date().toISOString()
+        };
+        this.messages.push(msg);
+      }, index * 800 + 400);
+    });
+
+    // Message final après tous les rounds
+    setTimeout(() => {
+      const msg: MessageNegociation = {
+        negociationId: this.selectedNego!.id,
+        sender: 'SYSTEM',
+        content: result.accordTrouve ? '🎉 ' + result.message : '❌ ' + result.message,
+        price: result.prixFinal || prixActuel,
+        isFinal: true,
+        timestamp: new Date().toISOString()
+      };
+      this.messages.push(msg);
+      this.negoService.saveMessage(msg).subscribe(() => {
+        this.loadData();
+      });
+      this.scrollToBottom();
+    }, result.trace.length * 800 + 400);
   }
 
   getProduitForNego(produitId: string | undefined): Produit | undefined {
@@ -173,16 +317,24 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
     return produit?.prixPlancher || this.selectedNego.prixInitial * 0.6;
   }
 
+  get hasAutoNegoRun(): boolean {
+    return this.messages.some(m => 
+      m.sender === 'AGENT_ACHETEUR' || m.sender === 'AGENT_VENDEUR' ||
+      (m.sender === 'SYSTEM' && m.isFinal && !m.content.includes('insuffisant') && !m.content.includes('inférieur') && !m.content.includes('erreur') && !m.content.includes('invalide')) ||
+      (m.sender === 'SYSTEM' && m.content.includes('déjà terminée'))
+    );
+  }
+
   get isBudgetInvalid(): boolean {
-    return this.newMessagePrice !== undefined && this.newMessagePrice > 0 && this.newMessagePrice < this.currentPrixPlancher;
+    return this.newMessagePrice !== undefined && this.newMessagePrice !== null && this.newMessagePrice <= 0;
   }
 
   get isBudgetValid(): boolean {
-    return this.newMessagePrice !== undefined && this.newMessagePrice >= this.currentPrixPlancher;
+    return this.newMessagePrice !== undefined && this.newMessagePrice !== null && this.newMessagePrice >= this.currentPrixPlancher;
   }
 
   get budgetMargin(): string | null {
-    if (this.newMessagePrice === undefined || !this.selectedNego || this.newMessagePrice < this.currentPrixPlancher) return null;
+    if (this.newMessagePrice === undefined || this.newMessagePrice === null || !this.selectedNego || this.newMessagePrice < this.currentPrixPlancher) return null;
     const currentPrice = this.selectedNego.prixFinal || this.selectedNego.prixInitial;
     if (this.newMessagePrice < currentPrice) {
       // Return a descriptive string or a ratio instead of a raw margin against the secret min if preferred, 
@@ -194,11 +346,36 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
   }
 
   startAutoNego() {
-    if (!this.selectedNego || !this.newMessagePrice || this.isSending) return;
+    if (!this.selectedNego || !this.newMessagePrice || this.isSending || this.autoNegoInProgress) return;
     
     const target = this.newMessagePrice;
     const prixPlancher = this.currentPrixPlancher;
     const prixActuel = this.selectedNego.prixFinal || this.selectedNego.prixInitial;
+
+    if (prixPlancher > 0 && target < prixPlancher) {
+      const invalidMsg = `Votre budget de ${target} MAD est inférieur au prix minimum acceptable. La négociation automatique ne peut pas aboutir.`;
+      this.showStatus(invalidMsg, 'danger');
+      const errorMsg: MessageNegociation = {
+        negociationId: this.selectedNego.id,
+        sender: 'SYSTEM',
+        content: invalidMsg,
+        price: prixActuel,
+        timestamp: new Date().toISOString()
+      };
+      const existingInvalidCount = this.messages.filter(m => m.sender === 'SYSTEM' && m.content.includes('est inférieur au prix minimum')).length;
+      this.messages.push(errorMsg);
+      this.negoService.saveMessage(errorMsg).subscribe({
+        next: () => {
+          if (existingInvalidCount + 1 >= 3) {
+            this.negoService.closeNegociation(this.selectedNego!.id).subscribe({
+              next: () => this.loadData()
+            });
+          }
+        }
+      });
+      this.newMessagePrice = undefined;
+      return;
+    }
 
     this.newMessagePrice = undefined;
     this.isSending = true;
@@ -209,7 +386,7 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
       negociationId: this.selectedNego.id,
       sender: 'SYSTEM',
       content: `🤖 L'acheteur a lancé une négociation automatique avec un budget de ${target} MAD.`,
-      price: target
+      price: 0
     };
 
     this.negoService.saveMessage(userMsg).subscribe(() => {
@@ -218,37 +395,22 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
       this.negoService.startAcheteurNegoAuto(this.selectedNego!, target, prixPlancher, this.sessionId).subscribe({
         next: (res) => {
           this.autoNegoInProgress = false;
-
-          let content = res.message || '';
-
+          this.isSending = false;
+          this.handleAutoResult(res, prixActuel);
+          
           if (res.status === 'ACCEPTED') {
             this.negociationTerminee = true;
-            const finalPrice = res.prixFinal || res.budget;
-            this.prixFinal = finalPrice;
-            this.selectedNego!.prixFinal = finalPrice;
-            this.showStatus(`✅ Accord automatique trouvé à ${finalPrice} MAD !`);
-            content = `🎉 Accord automatique trouvé à ${finalPrice} MAD.`;
-          } else if (res.status === 'NO_AGREEMENT') {
-            this.selectedNego!.prixFinal = res.prixFinal;
-            this.showStatus(`Aucun accord automatique trouvé. Dernière offre du vendeur : ${res.prixFinal} MAD.`, 'danger');
-            content = `Aucun accord automatique n'a été trouvé. Dernière proposition : ${res.prixFinal} MAD.`;
-          } else if (res.status === 'INVALID_BUDGET') {
-            this.showStatus('Budget insuffisant pour une négociation automatique.', 'danger');
-            content = `Budget insuffisant pour une négociation automatique.`;
+            this.prixFinal = res.prixFinal || res.budget;
+            this.selectedNego!.prixFinal = this.prixFinal || 0;
+            this.negoService.acceptNegociation(this.selectedNego!.id, this.prixFinal || 0).subscribe({
+              next: () => this.loadData(),
+              error: () => this.loadData()
+            });
+          } else {
+            if (res.status === 'NO_AGREEMENT') {
+              this.selectedNego!.prixFinal = res.prixFinal;
+            }
           }
-
-          const agentMsg: MessageNegociation = {
-            negociationId: this.selectedNego!.id,
-            sender: 'SYSTEM',
-            content: content,
-            price: res.prixFinal || prixActuel
-          };
-          
-          this.negoService.saveMessage(agentMsg).subscribe(() => {
-            this.loadMessages(this.selectedNego!.id);
-            this.isSending = false;
-            this.loadData();
-          });
         },
         error: (err) => {
           this.autoNegoInProgress = false;
@@ -325,5 +487,15 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
     if (this.selectedNego) {
       this.selectedNego.prixFinal = price;
     }
+  }
+
+  getUnreadCountForNego(negoId: string): number {
+    // This would ideally be part of the Negociation object from backend
+    // For now, if we don't have all messages, this is a placeholder
+    return 0; 
+  }
+
+  getGlobalUnreadCount(): number {
+    return 0;
   }
 }

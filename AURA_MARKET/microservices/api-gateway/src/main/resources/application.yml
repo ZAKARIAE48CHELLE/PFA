@@ -23,6 +23,9 @@ spring:
         response-timeout: PT300S
         pool:
           max-idle-time: PT300S
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin RETAIN_UNIQUE
+        - DedupeResponseHeader=Access-Control-Allow-Credentials RETAIN_UNIQUE
       routes:
         - id: auth-service
           uri: http://auth-service:8081
@@ -44,6 +47,10 @@ spring:
           uri: http://audit-service:8084
           predicates:
             - Path=/ws/**
+        - id: negotiation-websocket
+          uri: http://negotiation-service:8083
+          predicates:
+            - Path=/ws-negotiation/**
         - id: agent-service
           uri: http://agents-bridge:8085
           predicates:

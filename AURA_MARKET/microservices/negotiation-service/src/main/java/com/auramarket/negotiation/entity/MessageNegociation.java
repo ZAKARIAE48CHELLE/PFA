@@ -17,6 +17,8 @@ public class MessageNegociation {
     private String content;
     private double price;
     private LocalDateTime timestamp;
+    private boolean seen = false;
+    private LocalDateTime seenAt;
 
     public MessageNegociation() {
         this.timestamp = LocalDateTime.now();
@@ -43,4 +45,9 @@ public class MessageNegociation {
     public void setPrice(double price) { this.price = price; }
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+
+    public boolean isSeen() { return seen; }
+    public void setSeen(boolean seen) { this.seen = seen; }
+    public LocalDateTime getSeenAt() { return seenAt; }
+    public void setSeenAt(LocalDateTime seenAt) { this.seenAt = seenAt; }
 }

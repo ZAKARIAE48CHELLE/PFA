@@ -1,0 +1,103 @@
+[
+  {
+    "titre": "Infinix 6.78 ’’ - HOT 60 Pro+ (8Go+8Go) + 256Go – 50 MP – 6.78 ’’ - Misty Violet",
+    "prixInitial": null,
+    "prixBase": 2250.0,
+    "prixOffre": 2250.0,
+    "categorie": "Smartphones",
+    "location": "Maroc",
+    "statut": "actif",
+    "monnaie": "MAD",
+    "offre": [],
+    "seller": "Jumia Vendor",
+    "rating": "",
+    "image": "https://ma.jumia.is/unsafe/fit-in/300x300/filters:fill(white)/product/12/055176/1.jpg?4190",
+    "link": "https://www.jumia.ma/infinix-6.78-hot-60-pro-8go8go-256go-50-mp-6.78-misty-violet-67155021.html",
+    "date": "2026-05-22",
+    "source": "Jumia"
+  },
+  {
+    "titre": "Samsung Galaxy A16  4-128G  Gris - 2 ans de Garantie",
+    "prixInitial": null,
+    "prixBase": 1399.0,
+    "prixOffre": 1399.0,
+    "categorie": "Smartphones",
+    "location": "Maroc",
+    "statut": "actif",
+    "monnaie": "MAD",
+    "offre": [],
+    "seller": "Jumia Vendor",
+    "rating": "",
+    "image": "https://ma.jumia.is/unsafe/fit-in/300x300/filters:fill(white)/product/49/418956/1.jpg?9606",
+    "link": "https://www.jumia.ma/samsung-galaxy-a16-4-128g-gris-2-ans-de-garantie-65981494.html",
+    "date": "2026-05-22",
+    "source": "Jumia"
+  },
+  {
+    "titre": "Samsung Galaxy A16 8GB + 256GB - Black - 2 ans de garantie",
+    "prixInitial": null,
+    "prixBase": 2149.0,
+    "prixOffre": 2149.0,
+    "categorie": "Smartphones",
+    "location": "Maroc",
+    "statut": "actif",
+    "monnaie": "MAD",
+    "offre": [],
+    "seller": "Jumia Vendor",
+    "rating": "",
+    "image": "https://ma.jumia.is/unsafe/fit-in/300x300/filters:fill(white)/product/89/418956/1.jpg?9459",
+    "link": "https://www.jumia.ma/samsung-galaxy-a16-8gb-256gb-black-2-ans-de-garantie-65981498.html",
+    "date": "2026-05-22",
+    "source": "Jumia"
+  },
+  {
+    "titre": "Apple iPhone 17 Pro 512 GB - Bleu Intense - Smartphone 5G-LTE IP68 - A19 Pro Hexa-Core - Écran Super Retina XDR OLED 6.3 pouces 1206 x 2622 - NFC/Bluetooth 6 - iOS 26 Neuf",
+    "prixInitial": 18899.0,
+    "prixBase": 16549.0,
+    "prixOffre": 16549.0,
+    "categorie": "Smartphones",
+    "location": "Maroc",
+    "statut": "actif",
+    "monnaie": "MAD",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 12.43,
+        "monnaie": "MAD",
+        "dateCreation": "2026-05-22",
+        "statut": "active"
+      }
+    ],
+    "seller": "Jumia Vendor",
+    "rating": "",
+    "image": "https://ma.jumia.is/unsafe/fit-in/300x300/filters:fill(white)/product/30/550476/1.jpg?0330",
+    "link": "https://www.jumia.ma/apple-iphone-17-pro-512-gb-bleu-intense-smartphone-5g-lte-ip68-a19-pro-hexa-core-ecran-super-retina-xdr-oled-6.3-pouces-1206-x-2622-nfcbluetooth-6-ios-26-neuf-67405503.html",
+    "date": "2026-05-22",
+    "source": "Jumia"
+  },
+  {
+    "titre": "XIAOMI Redmi A5 – 6.8\" – 64 Go – 3 Go RAM – 5200mAh – Green",
+    "prixInitial": 1199.0,
+    "prixBase": 1099.0,
+    "prixOffre": 1099.0,
+    "categorie": "Smartphones",
+    "location": "Maroc",
+    "statut": "actif",
+    "monnaie": "MAD",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 8.34,
+        "monnaie": "MAD",
+        "dateCreation": "2026-05-22",
+        "statut": "active"
+      }
+    ],
+    "seller": "Jumia Vendor",
+    "rating": "",
+    "image": "https://ma.jumia.is/unsafe/fit-in/300x300/filters:fill(white)/product/27/800966/1.jpg?2056",
+    "link": "https://www.jumia.ma/xiaomi-redmi-a5-6.8-64-go-3-go-ram-5200mah-green-66900872.html",
+    "date": "2026-05-22",
+    "source": "Jumia"
+  }
+]

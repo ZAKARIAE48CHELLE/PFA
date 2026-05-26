@@ -84,13 +84,17 @@ public class AgentRestBridge {
         public double sellerResponse;
         public String buyerBehavior;
         public String buyerTrend;
+        public String buyerMessage;
+        public String sellerMessage;
 
-        public AutoRoundTrace(int round, double buyerOffer, double sellerResponse, String buyerBehavior, String buyerTrend) {
+        public AutoRoundTrace(int round, double buyerOffer, double sellerResponse, String buyerBehavior, String buyerTrend, String buyerMessage, String sellerMessage) {
             this.round = round;
             this.buyerOffer = buyerOffer;
             this.sellerResponse = sellerResponse;
             this.buyerBehavior = buyerBehavior;
             this.buyerTrend = buyerTrend;
+            this.buyerMessage = buyerMessage;
+            this.sellerMessage = sellerMessage;
         }
     }
 
@@ -351,7 +355,7 @@ public class AgentRestBridge {
         
         // 1. Intent Detection
         String llmIntent = kimiService.detectNavigationIntent(
-            SystemPrompts.chatNavigation(userMessage),
+            SystemPrompts.chatNavigation(userMessage, history),
             userMessage, 
             history
         );
@@ -438,7 +442,7 @@ public class AgentRestBridge {
         if (intention == null) intention = "GENERAL";
         
         // Normalisation intent search
-        if ("CHECK_PRODUCT_AVAILABILITY".equalsIgnoreCase(intention) || "SEARCH_PRODUCT".equalsIgnoreCase(intention)) {
+        if ("CHECK_PRODUCT_AVAILABILITY".equalsIgnoreCase(intention) || "SEARCH_PRODUCT".equalsIgnoreCase(intention) || "PRICE_CHECK".equalsIgnoreCase(intention)) {
             intention = "PRODUCT_SEARCH";
         }
 
@@ -723,8 +727,19 @@ public class AgentRestBridge {
         
         // Update History AFTER calculations to save ground-truth response
         String finalWrittenResponse = (String) result.get("reponse");
+        String historyContent = finalWrittenResponse != null ? finalWrittenResponse : "";
+        if (result.containsKey("produits") && result.get("produits") != null) {
+            List<Map<String, Object>> produitsTrouves = (List<Map<String, Object>>) result.get("produits");
+            if (!produitsTrouves.isEmpty()) {
+                historyContent += " Produits trouvés : " +
+                    produitsTrouves.stream()
+                        .map(p -> p.get("titre") + " (" + p.get("prix") + " MAD)")
+                        .collect(java.util.stream.Collectors.joining(", "));
+            }
+        }
+        
         history.add(Map.of("role", "user", "content", userMessage));
-        history.add(Map.of("role", "assistant", "content", finalWrittenResponse != null ? finalWrittenResponse : ""));
+        history.add(Map.of("role", "assistant", "content", historyContent));
         if (history.size() > 10) {
             history = history.subList(history.size() - 10, history.size());
         }
@@ -769,6 +784,14 @@ public class AgentRestBridge {
         System.out.println("[AUTO_NEGO] budget=" + prixCible);
         System.out.println("[AUTO_NEGO] prixMin=" + prixPlancher);
 
+        if (prixPlancher <= 0) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "mode", "AUTO",
+                "status", "INVALID_CONFIG",
+                "message", "Configuration invalide : le prix minimum acceptable est incorrect."
+            ));
+        }
+
         AutoNegotiationState state = autoStateMap.computeIfAbsent(negoId, k -> 
             new AutoNegotiationState(negoId, prixInitial, prixPlancher, prixCible, roundsMax)
         );
@@ -804,10 +827,12 @@ public class AgentRestBridge {
             state.closed = true;
             state.status = "INVALID_BUDGET";
             System.out.println("[AUTO_NEGO] status=INVALID_BUDGET (budget < prixMin)");
+            String invalidMsg = "Votre budget de " + String.format("%.2f", prixCible) + " MAD est inférieur au prix minimum acceptable. La négociation automatique ne peut pas aboutir.";
             return ResponseEntity.ok(Map.of(
                 "mode", "AUTO",
                 "status", "INVALID_BUDGET",
-                "message", "Votre budget est inférieur au prix minimum acceptable. Aucun accord automatique n'est possible.",
+                "message", invalidMsg,
+                "reponse", invalidMsg,
                 "budget", prixCible,
                 "accordTrouve", false,
                 "roundsUsed", 0
@@ -815,11 +840,19 @@ public class AgentRestBridge {
         }
 
         double derniereOffre = 0;
-        double prixActuelCourant = pActuel; // Assuming auto starts from current visible price
+        // Toujours repartir du prix INITIAL pour une nouvelle AUTO
+        // (pas du prix après négo manuelle)
+        double prixActuelCourant = prixInitial;
         double prixFinal = prixActuelCourant;
         String lastBuyerTrend = "STABLE";
         List<Double> historiqueOffres = new ArrayList<>();
         boolean accordTrouve = false;
+
+        System.out.println("[AUTO START]"
+            + " prixInitial=" + prixInitial
+            + " prixActuelCourant=" + prixActuelCourant
+            + " prixCible=" + prixCible
+            + " prixPlancher=" + prixPlancher);
 
         for (int round = 1; round <= roundsMax; round++) {
             state.roundsUsed = round;
@@ -856,15 +889,37 @@ public class AgentRestBridge {
 
             System.out.println("[AUTO_NEGO] round=" + round + " sellerResponse=" + nouveauPrix);
 
-            state.trace.add(new AutoRoundTrace(round, offreAcheteur, nouveauPrix, buyerBehavior, lastBuyerTrend));
+            // Message acheteur (simple, calculé sans LLM)
+            String buyerMsg = String.format("Je propose %.2f MAD.", offreAcheteur);
+
+            // Message vendeur selon comportement
+            String sellerMsg = switch (buyerBehavior) {
+                case "AGGRESSIVE_BUYER" -> "Cette offre est trop basse. Je maintiens mon prix.";
+                case "ACCEPTED", "ACCEPTED_AT_FLOOR" -> String.format("J'accepte votre offre de %.2f MAD.", offreAcheteur);
+                case "CLOSE" -> String.format("Je fais un effort : %.2f MAD.", nouveauPrix);
+                case "SERIOUS" -> String.format("Voici ma contre-proposition : %.2f MAD.", nouveauPrix);
+                default -> String.format("Ma contre-proposition est %.2f MAD.", nouveauPrix);
+            };
+
+            System.out.println("[TRACE] round=" + round 
+                + " buyerOffer=" + offreAcheteur 
+                + " sellerResponse=" + nouveauPrix);
+            state.trace.add(new AutoRoundTrace(round, offreAcheteur, nouveauPrix, buyerBehavior, lastBuyerTrend, buyerMsg, sellerMsg));
             historiqueOffres.add(offreAcheteur);
             
             prixActuelCourant = nouveauPrix;
             derniereOffre = offreAcheteur;
             prixFinal = nouveauPrix;
 
-            if (nouveauPrix <= prixCible) {
+            if (nouveauPrix <= offreAcheteur) {
                 accordTrouve = true;
+                prixFinal = nouveauPrix;
+                break;
+            }
+
+            if (nouveauPrix <= prixCible && round >= roundsMax) {
+                accordTrouve = true;
+                prixFinal = nouveauPrix;
                 break;
             }
 

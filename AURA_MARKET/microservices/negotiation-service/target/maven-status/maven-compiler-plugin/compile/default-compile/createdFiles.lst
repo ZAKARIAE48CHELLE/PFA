@@ -1,0 +1,8 @@
+com\auramarket\negotiation\entity\MessageNegociation.class
+com\auramarket\negotiation\config\WebSocketConfig.class
+com\auramarket\negotiation\entity\Negociation.class
+com\auramarket\negotiation\NegotiationServiceApplication.class
+com\auramarket\negotiation\repository\MessageNegociationRepository.class
+com\auramarket\negotiation\repository\NegociationRepository.class
+com\auramarket\negotiation\controller\NegociationController.class
+com\auramarket\negotiation\service\NegociationService.class

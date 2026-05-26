@@ -10,6 +10,7 @@ import { NgxPaginationModule } from 'ngx-pagination';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 Chart.register(...registerables);
 
@@ -30,6 +31,8 @@ export class SellerDashboardComponent implements OnInit {
   replyText: string = '';
   replyPrice: number | null = null;
   isSending: boolean = false;
+  private messageSubscription?: Subscription;
+  private seenSubscription?: Subscription;
 
   newProd: Partial<Produit> = {};
   editProd: Partial<Produit> & { id?: string } = {};
@@ -145,13 +148,27 @@ export class SellerDashboardComponent implements OnInit {
     const catParam = this.selectedCategory === 'Tous' ? undefined : this.selectedCategory;
     this.productService.getProduits(catParam).subscribe({
       next: p => {
-        // Mock filtering by seller since API might return all
-        this.produits = p.filter(pr => pr.vendeurId === this.userId || !pr.vendeurId);
+        // Keep only seller inventory products from the API call
+        const inventoryProducts = p.filter(pr => pr.vendeurId === this.userId || !pr.vendeurId);
+        
+        // Keep any products from the current list that are referenced by current negotiations
+        const negoProductIds = new Set(this.negociations ? this.negociations.map(n => n.produitId) : []);
+        const preservedNegoProducts = this.produits.filter(pr => negoProductIds.has(pr.id));
+        
+        // Merge them
+        const merged = [...inventoryProducts];
+        preservedNegoProducts.forEach(np => {
+          if (!merged.some(x => x.id === np.id)) {
+            merged.push(np);
+          }
+        });
+
+        this.produits = merged;
         this.computeKPIs();
         this.loadCommandes();
 
-        // Charger les offres pour chaque produit
-        this.produits.forEach(prod => this.loadProductOffers(prod.id));
+        // Charger les offres pour chaque produit de l'inventaire
+        inventoryProducts.forEach(prod => this.loadProductOffers(prod.id));
       },
       error: err => console.error('Erreur chargement produits:', err)
     });
@@ -160,7 +177,7 @@ export class SellerDashboardComponent implements OnInit {
   loadCommandes() {
     this.productService.getCommandesByVendeur(this.userId).subscribe({
       next: c => {
-        this.commandes = c;
+        this.commandes = c.sort((a, b) => new Date(b.dateCommande).getTime() - new Date(a.dateCommande).getTime());
         this.totalRevenue = c.reduce((sum, cmd) => sum + (cmd.prixFinal || 0), 0);
         this.updateCharts();
       },
@@ -171,7 +188,7 @@ export class SellerDashboardComponent implements OnInit {
   loadNegociations() {
     this.negoService.getSellerNegociations(this.userId).subscribe({
       next: n => {
-        this.negociations = n;
+        this.negociations = n.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
         if (this.selectedNego) {
           const updated = n.find(x => x.id === this.selectedNego!.id);
           if (updated) this.selectedNego = updated;
@@ -186,15 +203,22 @@ export class SellerDashboardComponent implements OnInit {
     const currentIds = new Set(this.produits.map(p => p.id));
     this.negociations.forEach(nego => {
       const pid = nego.produitId;
-      if (pid && !currentIds.has(pid) && !this.fetchedProductIds.has(pid)) {
-        this.fetchedProductIds.add(pid);
-        this.productService.getProduitById(pid).subscribe({
-          next: p => {
-            if (p && !this.produits.some(x => x.id === p.id)) {
-              this.produits = [...this.produits, p];
+      if (pid && !currentIds.has(pid)) {
+        if (!this.fetchedProductIds.has(pid)) {
+          this.fetchedProductIds.add(pid);
+          this.productService.getProduitById(pid).subscribe({
+            next: p => {
+              this.fetchedProductIds.delete(pid);
+              if (p && !this.produits.some(x => x.id === p.id)) {
+                this.produits = [...this.produits, p];
+              }
+            },
+            error: err => {
+              console.error('Error fetching product:', pid, err);
+              this.fetchedProductIds.delete(pid);
             }
-          }
-        });
+          });
+        }
       }
     });
   }
@@ -206,11 +230,52 @@ export class SellerDashboardComponent implements OnInit {
   selectNego(n: Negociation) {
     this.selectedNego = n;
     this.loadMessages(n.id);
+    this.setupWebSocket(n.id);
+  }
+
+  private setupWebSocket(negoId: string) {
+    if (this.messageSubscription) this.messageSubscription.unsubscribe();
+    if (this.seenSubscription) this.seenSubscription.unsubscribe();
+
+    this.messageSubscription = this.negoService.subscribeToNegotiation(negoId).subscribe(msg => {
+      if (!this.messages.some(m => m.id === msg.id)) {
+        this.messages.push(msg);
+        this.scrollToBottom();
+        if (msg.sender !== 'VENDEUR' && !msg.seen) {
+          this.markMessageAsSeen(msg);
+        }
+      }
+    });
+
+    this.seenSubscription = this.negoService.subscribeToSeenEvents(negoId).subscribe(msg => {
+      const existing = this.messages.find(m => m.id === msg.id);
+      if (existing) {
+        existing.seen = true;
+        existing.seenAt = msg.seenAt;
+      }
+    });
+  }
+
+  private markMessageAsSeen(msg: MessageNegociation) {
+    if (msg.id) {
+      this.negoService.markAsSeen(msg.id).subscribe();
+    }
+  }
+
+  private scrollToBottom() {
+    setTimeout(() => {
+      const chatBody = document.querySelector('.chat-view-body');
+      if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+    }, 100);
   }
 
   loadMessages(negoId: string) {
     this.negoService.getMessages(negoId).subscribe({
-      next: m => this.messages = m,
+      next: m => {
+        this.messages = m;
+        m.filter(msg => msg.sender !== 'VENDEUR' && !msg.seen).forEach(msg => this.markMessageAsSeen(msg));
+        this.scrollToBottom();
+      },
       error: err => console.error('Erreur messages:', err)
     });
   }
@@ -647,6 +712,13 @@ export class SellerDashboardComponent implements OnInit {
       },
       error: err => console.error(err)
     });
+  }
+
+  getProduitForNegoZ(id: string) {
+    console.log(id);
+    // console.log(this.produits);
+    const prod = this.produits.find(p => p.id === id);
+    console.log(prod);
   }
 
 }
