@@ -21,3 +21,24 @@ logs/
 
 # Data
 # data/ (uncomment if you want to ignore the data folder)
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+.classpath
+.project
+.settings/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

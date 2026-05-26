@@ -148,8 +148,6 @@ public class AgentNegociation extends Agent {
             return build(negociationId, prixActuel, 0, "INVALID", "STABLE", roundActuel, false);
         }
 
-        double epsilon = 0.05;
-
         // ── GARDE 4b : Marge résiduelle nulle ────────────────────────────────
         if (prixActuel - prixPlancher <= epsilon) {
             System.out.println("[GUARD 4b] Marge résiduelle nulle → attente acheteur sur prixPlancher=" + prixPlancher);
