@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { ProductService, Produit, Offre } from '../../../core/services/product.service';
-import { NegotiationService } from '../../../core/services/negotiation.service';
+import { NegotiationService, MessageNegociation } from '../../../core/services/negotiation.service';
 import { CartService } from '../../../core/services/cart.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { FormsModule } from '@angular/forms';
@@ -123,17 +123,43 @@ export class DetailProduit implements OnInit {
       return;
     }
 
+    const prixNegociationBase =
+      this.produit.prixOffre && this.produit.prixOffre > 0 && this.produit.prixOffre < this.produit.prix
+        ? this.produit.prixOffre
+        : this.produit.prix;
+
     this.negoService.createNegociation({
       produitId: this.produit.id,
       acheteurId: user.id,
       vendeurId: this.produit.vendeurId,
       rounds: 0,
-      prixInitial: this.produit.prix,
-      prixFinal: this.produit.prix // Start with base price
+      prixInitial: prixNegociationBase,
+      prixFinal: prixNegociationBase // Start with effective price
     }).subscribe({
-      next: () => {
-        this.showStatus('Négociation initiée ! Redirection...');
-        setTimeout(() => this.router.navigate(['/dashboard']), 1500);
+      next: (savedNego) => {
+        const hasOffer = this.produit!.prixOffre && this.produit!.prixOffre > 0 && this.produit!.prixOffre < this.produit!.prix;
+        const greetingContent = hasOffer
+          ? `Le prix actuel du produit est ${this.produit!.prixOffre} MAD au lieu de ${this.produit!.prix}. Quel prix souhaitez-vous proposer ?`
+          : `Bonjour ! Je suis l'agent en charge de ce produit. Quel prix souhaiteriez-vous proposer ?`;
+
+        const greetingMsg: MessageNegociation = {
+          negociationId: savedNego.id,
+          sender: 'VENDEUR',
+          content: greetingContent,
+          price: prixNegociationBase
+        };
+
+        this.negoService.saveMessage(greetingMsg).subscribe({
+          next: () => {
+            this.showStatus('Négociation initiée ! Redirection...');
+            setTimeout(() => this.router.navigate(['/dashboard']), 1500);
+          },
+          error: (err) => {
+            console.error('Error saving initial greeting:', err);
+            this.showStatus('Négociation initiée ! Redirection...');
+            setTimeout(() => this.router.navigate(['/dashboard']), 1500);
+          }
+        });
       },
       error: (err) => {
         console.error('Nego Error:', err);

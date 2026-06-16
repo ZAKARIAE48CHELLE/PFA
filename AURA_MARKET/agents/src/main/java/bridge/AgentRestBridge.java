@@ -214,6 +214,36 @@ public class AgentRestBridge {
         System.out.println("[MANUAL_NEGO] prixPropose=" + prixPropose);
         System.out.println("[MANUAL_NEGO] prixMin=" + prixPlancher);
 
+        String produitId = (String) request.get("produitId");
+        double effectivePrice = 0.0;
+        if (produitId != null) {
+            try {
+                Map<?, ?> produit = externalRestTemplate.getForObject(PRODUCT_SERVICE_URL + "/products/" + produitId, Map.class);
+                if (produit != null) {
+                    double prix = ((Number) produit.get("prix")).doubleValue();
+                    Double prixOffre = produit.get("prixOffre") != null ? ((Number) produit.get("prixOffre")).doubleValue() : null;
+                    effectivePrice = (prixOffre != null && prixOffre > 0 && prixOffre < prix) ? prixOffre : prix;
+                    
+                    System.out.println("[BRIDGE PRICE BASIS] produit.prix=" + prix);
+                    System.out.println("[BRIDGE PRICE BASIS] produit.prixOffre=" + prixOffre);
+                    System.out.println("[BRIDGE PRICE BASIS] effectivePrice=" + effectivePrice);
+                }
+            } catch (Exception e) {
+                System.err.println("Error fetching product in bridge: " + e.getMessage());
+            }
+        }
+        if (effectivePrice <= 0) {
+            effectivePrice = (request.get("prixInitial") instanceof Number) ? ((Number) request.get("prixInitial")).doubleValue() : pActuel;
+        }
+
+        if (prixPlancher > effectivePrice) {
+            System.err.println("[INVALID_CONFIG] prixMin=" + prixPlancher + " > effectivePrice=" + effectivePrice);
+            return ResponseEntity.ok(Map.of(
+                "status", "INVALID_CONFIG",
+                "message", "Configuration invalide : le prix minimum est supérieur au prix de négociation."
+            ));
+        }
+
         if (prixPlancher <= 0 || (pActuel > 0 && prixPlancher >= pActuel)) {
             String errDetail = "[Bridge ERROR] prixPlancher invalide (" + prixPlancher + ") pour prixActuel (" + pActuel + ")";
             System.err.println(errDetail);
@@ -784,6 +814,37 @@ public class AgentRestBridge {
         System.out.println("[AUTO_NEGO] budget=" + prixCible);
         System.out.println("[AUTO_NEGO] prixMin=" + prixPlancher);
 
+        String produitId = (String) request.get("produitId");
+        double effectivePrice = 0.0;
+        if (produitId != null) {
+            try {
+                Map<?, ?> produit = externalRestTemplate.getForObject(PRODUCT_SERVICE_URL + "/products/" + produitId, Map.class);
+                if (produit != null) {
+                    double prix = ((Number) produit.get("prix")).doubleValue();
+                    Double prixOffre = produit.get("prixOffre") != null ? ((Number) produit.get("prixOffre")).doubleValue() : null;
+                    effectivePrice = (prixOffre != null && prixOffre > 0 && prixOffre < prix) ? prixOffre : prix;
+                    
+                    System.out.println("[BRIDGE PRICE BASIS] produit.prix=" + prix);
+                    System.out.println("[BRIDGE PRICE BASIS] produit.prixOffre=" + prixOffre);
+                    System.out.println("[BRIDGE PRICE BASIS] effectivePrice=" + effectivePrice);
+                }
+            } catch (Exception e) {
+                System.err.println("Error fetching product in bridge: " + e.getMessage());
+            }
+        }
+        if (effectivePrice <= 0) {
+            effectivePrice = prixInitial > 0 ? prixInitial : pActuel;
+        }
+
+        if (prixPlancher > effectivePrice) {
+            System.err.println("[INVALID_CONFIG] prixMin=" + prixPlancher + " > effectivePrice=" + effectivePrice);
+            return ResponseEntity.ok(Map.of(
+                "mode", "AUTO",
+                "status", "INVALID_CONFIG",
+                "message", "Configuration invalide : le prix minimum est supérieur au prix de négociation."
+            ));
+        }
+
         if (prixPlancher <= 0) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                 "mode", "AUTO",
@@ -792,9 +853,19 @@ public class AgentRestBridge {
             ));
         }
 
-        AutoNegotiationState state = autoStateMap.computeIfAbsent(negoId, k -> 
-            new AutoNegotiationState(negoId, prixInitial, prixPlancher, prixCible, roundsMax)
-        );
+        AutoNegotiationState state = autoStateMap.get(negoId);
+
+        // Allow retry with a new budget if previous attempt failed
+        if (state != null && state.closed && !"ACCEPTED".equals(state.status) && prixCible != state.budget) {
+            System.out.println("[AUTO_NEGO] Retry detected with new budget " + prixCible + " (was " + state.budget + "). Resetting state.");
+            autoStateMap.remove(negoId);
+            state = null;
+        }
+
+        if (state == null) {
+            state = new AutoNegotiationState(negoId, prixInitial, prixPlancher, prixCible, roundsMax);
+            autoStateMap.put(negoId, state);
+        }
 
         if (state.autoInProgress) {
             return ResponseEntity.ok(Map.of(
@@ -813,10 +884,11 @@ public class AgentRestBridge {
         }
 
         if (state.closed && "NO_AGREEMENT".equals(state.status)) {
+            // Same budget retry → tell user to increase budget
             return ResponseEntity.ok(Map.of(
                 "mode", "AUTO",
                 "status", "NO_AGREEMENT",
-                "message", "La négociation automatique est déjà terminée sans accord. Vous pouvez continuer manuellement ou augmenter votre budget."
+                "message", "La négociation automatique est déjà terminée sans accord avec ce budget. Augmentez votre budget pour relancer."
             ));
         }
 

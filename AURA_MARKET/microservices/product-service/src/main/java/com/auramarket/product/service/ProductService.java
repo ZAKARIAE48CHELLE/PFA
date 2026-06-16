@@ -187,7 +187,7 @@ public class ProductService {
     }
 
     private double getEffectivePrice(Produit p) {
-        if (p.getPrixOffre() != null && p.getPrixOffre() > 0) {
+        if (p.getPrixOffre() != null && p.getPrixOffre() > 0 && p.getPrixOffre() < p.getPrix()) {
             return p.getPrixOffre();
         }
         return p.getPrix();

@@ -1,4 +1,11 @@
 <!-- Seller Dashboard — Seller Central -->
+<div *ngIf="statusMessage" class="alert fixed-top mx-auto mt-3 w-50 shadow-sm animate-fade-in"
+  [class.alert-success]="statusType === 'success'" [class.alert-danger]="statusType === 'danger'"
+  style="z-index: 2000;">
+  <i class="bi" [class.bi-check-circle-fill]="statusType === 'success'"
+    [class.bi-exclamation-triangle-fill]="statusType === 'danger'"></i>
+  {{ statusMessage }}
+</div>
 <div class="seller-wrapper animate-fade-in-up">
   <div class="container-fluid px-4">
     <!-- Page Header -->
@@ -293,11 +300,27 @@
           <div class="am-card nego-sidebar-card shadow-sm h-100 d-flex flex-column">
             <div class="nego-sidebar-header p-3 border-bottom d-flex align-items-center justify-content-between">
               <h5 class="mb-0 fw-bold"><i class="bi bi-chat-right-text text-primary me-2"></i> Messages</h5>
-              <span class="badge bg-light text-dark border">{{ negociations.length }}</span>
+              <span class="badge bg-light text-dark border">{{ filteredNegociations.length }}</span>
+            </div>
+
+            <!-- Status Filters -->
+            <div class="status-filter-bar px-3 py-2 bg-light border-bottom d-flex gap-1 overflow-x-auto custom-scrollbar">
+              <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'ALL'" (click)="setStatusFilter('ALL')">
+                Toutes
+              </button>
+              <button type="button" class="filter-pill pill-open" [class.active]="selectedStatusFilter === 'OPEN'" (click)="setStatusFilter('OPEN')">
+                En cours
+              </button>
+              <button type="button" class="filter-pill pill-accepted" [class.active]="selectedStatusFilter === 'ACCEPTED'" (click)="setStatusFilter('ACCEPTED')">
+                Acceptées
+              </button>
+              <button type="button" class="filter-pill pill-closed" [class.active]="selectedStatusFilter === 'CLOSED'" (click)="setStatusFilter('CLOSED')">
+                Fermées
+              </button>
             </div>
 
             <div class="list-group list-group-flush flex-grow-1 overflow-auto custom-scrollbar">
-              <div *ngFor="let n of negociations"
+              <div *ngFor="let n of filteredNegociations"
                 class="list-group-item list-group-item-action nego-item p-3 border-bottom"
                 [class.active]="selectedNego?.id === n.id" (click)="selectNego(n)">
 
@@ -325,11 +348,11 @@
                 </div>
               </div>
 
-              <div *ngIf="negociations.length === 0" class="text-center p-5 text-muted">
+              <div *ngIf="filteredNegociations.length === 0" class="text-center p-5 text-muted">
                 <div class="empty-state-icon mb-3">
                   <i class="bi bi-chat-square-dots fs-1 opacity-25"></i>
                 </div>
-                <p class="small mb-0">Aucune négociation active pour le moment.</p>
+                <p class="small mb-0">Aucune négociation pour le moment.</p>
               </div>
             </div>
           </div>
@@ -358,9 +381,8 @@
                       selectedNego.prixInitial |
                       number:'1.0-0' }}
                       MAD</small>
-                    {{selectedNego.produitId }}
-                    <small class="text-primary text-nowrap"><i class="bi bi-person me-1"></i> Client #{{
-                      selectedNego.acheteurId.substring(0,6) }}</small>
+                    <!-- <small class="text-primary text-nowrap"><i class="bi bi-person me-1"></i> Client #{{
+                      selectedNego.acheteurId.substring(0,6) }}</small> -->
                   </div>
                 </div>
               </div>

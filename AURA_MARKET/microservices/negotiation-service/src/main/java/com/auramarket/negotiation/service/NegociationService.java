@@ -36,6 +36,17 @@ public class NegociationService {
         return negociationRepository.findByVendeurId(vendeurId);
     }
 
+    private void notifyUser(UUID userId, String type, String message, UUID negoId) {
+        if (userId != null) {
+            java.util.Map<String, Object> payload = java.util.Map.of(
+                "type", type,
+                "message", message,
+                "negociationId", negoId != null ? negoId.toString() : ""
+            );
+            messagingTemplate.convertAndSend("/topic/user/" + userId + "/notifications", payload);
+        }
+    }
+
     public Negociation createNegociation(Negociation negociation) {
         Negociation saved = negociationRepository.save(negociation);
         messageRepository.save(new MessageNegociation(
@@ -44,6 +55,10 @@ public class NegociationService {
             "La négociation a commencé.", 
             saved.getPrixFinal() != null ? saved.getPrixFinal() : 0.0
         ));
+        
+        notifyUser(saved.getVendeurId(), "NEW_CONVO", "Nouvelle négociation commencée pour votre produit.", saved.getId());
+        notifyUser(saved.getAcheteurId(), "NEW_CONVO", "Votre négociation a été créée avec succès.", saved.getId());
+        
         return saved;
     }
 
@@ -59,10 +74,15 @@ public class NegociationService {
             "🎉 Le vendeur a accepté l'offre de " + acceptedPrice + " MAD.", 
             acceptedPrice
         ));
+        
+        notifyUser(n.getAcheteurId(), "NEGO_ACCEPTED", "Félicitations ! Votre offre de " + acceptedPrice + " MAD a été acceptée.", n.getId());
+        notifyUser(n.getVendeurId(), "NEGO_ACCEPTED", "Vous avez accepté l'offre de " + acceptedPrice + " MAD.", n.getId());
+        
         return n;
     }
 
     public MessageNegociation saveMessage(MessageNegociation message) {
+        final Negociation[] negoArr = new Negociation[1];
         negociationRepository.findById(message.getNegociationId()).ifPresent(n -> {
             if ("ACHETEUR".equals(message.getSender())) {
                 n.setRounds(n.getRounds() + 1);
@@ -70,10 +90,27 @@ public class NegociationService {
             if (message.getPrice() > 0) {
                 n.setPrixFinal(message.getPrice());
             }
-            negociationRepository.save(n);
+            negoArr[0] = negociationRepository.save(n);
         });
         MessageNegociation saved = messageRepository.save(message);
         messagingTemplate.convertAndSend("/topic/negotiation/" + saved.getNegociationId(), saved);
+        
+        Negociation n = negoArr[0];
+        if (n == null) {
+            n = negociationRepository.findById(message.getNegociationId()).orElse(null);
+        }
+        if (n != null) {
+            String sender = message.getSender();
+            String content = message.getContent();
+            if ("ACHETEUR".equals(sender) || "AGENT_ACHETEUR".equals(sender)) {
+                notifyUser(n.getVendeurId(), "NEW_MESSAGE", "Nouveau message de l'acheteur : " + content, n.getId());
+            } else if ("VENDEUR".equals(sender) || "AGENT_VENDEUR".equals(sender)) {
+                notifyUser(n.getAcheteurId(), "NEW_MESSAGE", "Nouveau message du vendeur : " + content, n.getId());
+            } else if ("SYSTEM".equals(sender)) {
+                notifyUser(n.getAcheteurId(), "NEW_MESSAGE", "Notification système : " + content, n.getId());
+                notifyUser(n.getVendeurId(), "NEW_MESSAGE", "Notification système : " + content, n.getId());
+            }
+        }
         return saved;
     }
 
@@ -108,6 +145,10 @@ public class NegociationService {
         messageRepository.save(closingMsg);
 
         messagingTemplate.convertAndSend("/topic/negotiation/" + n.getId(), closingMsg);
+        
+        notifyUser(n.getAcheteurId(), "NEGO_CLOSED", "Négociation fermée après budgets invalides.", n.getId());
+        notifyUser(n.getVendeurId(), "NEGO_CLOSED", "Négociation fermée pour le produit.", n.getId());
+
         return n;
     }
 

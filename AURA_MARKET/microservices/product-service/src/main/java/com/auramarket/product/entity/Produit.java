@@ -59,4 +59,18 @@ public class Produit {
     public void setVendeurId(UUID vendeurId) { this.vendeurId = vendeurId; }
     public Double getPrixOffre() { return prixOffre; }
     public void setPrixOffre(Double prixOffre) { this.prixOffre = prixOffre; }
+
+    @Transient
+    public double getPrixNegociationBase() {
+        if (this.prixOffre != null && this.prixOffre > 0 && this.prixOffre < this.prix) {
+            return this.prixOffre;
+        }
+        return this.prix;
+    }
+
+    @Transient
+    public boolean isHasActiveOffer() {
+        return this.prixOffre != null && this.prixOffre > 0 && this.prixOffre < this.prix;
+    }
 }
+

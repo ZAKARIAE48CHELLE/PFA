@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductService, Produit, Offre } from '../../core/services/product.service';
@@ -21,12 +21,36 @@ Chart.register(...registerables);
   templateUrl: './seller-dashboard.html',
   styleUrl: './seller-dashboard.css'
 })
-export class SellerDashboardComponent implements OnInit {
+export class SellerDashboardComponent implements OnInit, OnDestroy {
   produits: Produit[] = [];
   userId: string = '';
 
   negociations: Negociation[] = [];
   selectedNego?: Negociation;
+  statusMessage = '';
+  statusType: 'success' | 'danger' = 'success';
+  private notificationSubscription?: Subscription;
+  
+  selectedStatusFilter: 'ALL' | 'OPEN' | 'ACCEPTED' | 'CLOSED' = 'ALL';
+
+  get filteredNegociations(): Negociation[] {
+    if (this.selectedStatusFilter === 'ALL') {
+      return this.negociations;
+    }
+    return this.negociations.filter(n => n.status === this.selectedStatusFilter);
+  }
+
+  setStatusFilter(filter: 'ALL' | 'OPEN' | 'ACCEPTED' | 'CLOSED') {
+    this.selectedStatusFilter = filter;
+    const filtered = this.filteredNegociations;
+    if (filtered.length > 0) {
+      if (this.selectedNego && !filtered.some(x => x.id === this.selectedNego!.id)) {
+        this.selectNego(filtered[0]);
+      }
+    } else {
+      this.selectedNego = undefined;
+    }
+  }
   messages: MessageNegociation[] = [];
   replyText: string = '';
   replyPrice: number | null = null;
@@ -127,7 +151,35 @@ export class SellerDashboardComponent implements OnInit {
       this.userId = user.id;
       this.loadProduits();
       this.loadNegociations();
+      this.setupNotificationSubscription();
     }
+  }
+
+  ngOnDestroy() {
+    if (this.messageSubscription) this.messageSubscription.unsubscribe();
+    if (this.seenSubscription) this.seenSubscription.unsubscribe();
+    if (this.notificationSubscription) this.notificationSubscription.unsubscribe();
+  }
+
+  setupNotificationSubscription() {
+    if (this.notificationSubscription) this.notificationSubscription.unsubscribe();
+    if (!this.userId) return;
+    this.notificationSubscription = this.negoService.subscribeToUserNotifications(this.userId).subscribe(notif => {
+      console.log('[SellerDashboard] Received notification:', notif);
+      
+      const isActiveChatMsg = notif.type === 'NEW_MESSAGE' && this.selectedNego && this.selectedNego.id === notif.negociationId;
+      
+      if (!isActiveChatMsg) {
+        this.showStatus(notif.message, 'success');
+        this.loadNegociations();
+      }
+    });
+  }
+
+  showStatus(msg: string, type: 'success' | 'danger' = 'success') {
+    this.statusMessage = msg;
+    this.statusType = type;
+    setTimeout(() => this.statusMessage = '', 5000);
   }
 
   private fetchedProductIds = new Set<string>();
@@ -297,12 +349,19 @@ export class SellerDashboardComponent implements OnInit {
     };
 
     this.negoService.saveMessage(msg).subscribe({
-      next: () => {
+      next: (savedMsg) => {
         this.replyText = '';
         this.replyPrice = null;
         this.isSending = false;
-        this.loadMessages(this.selectedNego!.id);
-        this.loadNegociations();
+        if (this.selectedNego) {
+          if (savedMsg.price > 0) {
+            this.selectedNego.prixFinal = savedMsg.price;
+          }
+        }
+        if (!this.messages.some(m => m.id === savedMsg.id)) {
+          this.messages.push(savedMsg);
+          this.scrollToBottom();
+        }
       },
       error: err => {
         console.error('Erreur envoi message:', err);

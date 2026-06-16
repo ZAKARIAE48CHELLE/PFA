@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductService, Produit, Offre } from '../../core/services/product.service';
@@ -15,7 +15,7 @@ import { AuthService } from '../../core/services/auth.service';
   templateUrl: './dashboard-acheteur.html',
   styleUrl: './dashboard-acheteur.css'
 })
-export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
+export class DashboardAcheteurComponent implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('scrollMe') private myScrollContainer?: ElementRef;
   
   negociations: Negociation[] = [];
@@ -35,6 +35,7 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
   
   private messageSubscription?: Subscription;
   private seenSubscription?: Subscription;
+  private notificationSubscription?: Subscription;
   private currentUserId = '';
 
   private negoService = inject(NegotiationService);
@@ -46,10 +47,53 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
   newMessagePrice: number | undefined;
   newMessageText: string = '';
   activeTab: 'MANUAL' | 'AUTO' = 'MANUAL';
+  
+  selectedStatusFilter: 'ALL' | 'OPEN' | 'ACCEPTED' | 'CLOSED' = 'ALL';
+
+  get filteredNegociations(): Negociation[] {
+    if (this.selectedStatusFilter === 'ALL') {
+      return this.negociations;
+    }
+    return this.negociations.filter(n => n.status === this.selectedStatusFilter);
+  }
+
+  setStatusFilter(filter: 'ALL' | 'OPEN' | 'ACCEPTED' | 'CLOSED') {
+    this.selectedStatusFilter = filter;
+    const filtered = this.filteredNegociations;
+    if (filtered.length > 0) {
+      if (!this.selectedNego || !filtered.some(x => x.id === this.selectedNego!.id)) {
+        this.selectNego(filtered[0]);
+      }
+    } else {
+      this.selectedNego = undefined;
+    }
+  }
 
   ngOnInit() {
     this.currentUserId = this.authService.currentUserValue?.id || '';
     this.loadData();
+    this.setupNotificationSubscription();
+  }
+
+  ngOnDestroy() {
+    if (this.messageSubscription) this.messageSubscription.unsubscribe();
+    if (this.seenSubscription) this.seenSubscription.unsubscribe();
+    if (this.notificationSubscription) this.notificationSubscription.unsubscribe();
+  }
+
+  setupNotificationSubscription() {
+    if (this.notificationSubscription) this.notificationSubscription.unsubscribe();
+    if (!this.currentUserId) return;
+    this.notificationSubscription = this.negoService.subscribeToUserNotifications(this.currentUserId).subscribe(notif => {
+      console.log('[DashboardAcheteur] Received notification:', notif);
+      
+      const isActiveChatMsg = notif.type === 'NEW_MESSAGE' && this.selectedNego && this.selectedNego.id === notif.negociationId;
+      
+      if (!isActiveChatMsg) {
+        this.showStatus(notif.message, 'success');
+        this.loadData();
+      }
+    });
   }
 
   showStatus(msg: string, type: 'success' | 'danger' = 'success') {
@@ -89,8 +133,11 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
               this.activeTab = updated.mode as 'MANUAL' | 'AUTO';
             }
           }
-        } else if (n.length > 0) {
-          this.selectNego(n[0]);
+        } else {
+          const filtered = this.filteredNegociations;
+          if (filtered.length > 0) {
+            this.selectNego(filtered[0]);
+          }
         }
         this.fetchMissingProducts();
       },
@@ -295,13 +342,18 @@ export class DashboardAcheteurComponent implements OnInit, AfterViewChecked {
     };
 
     this.negoService.saveMessage(userMsg).subscribe({
-      next: () => {
+      next: (savedMsg) => {
         if (this.selectedNego) {
           this.selectedNego.rounds = (this.selectedNego.rounds || 0) + 1;
+          if (savedMsg.price > 0) {
+            this.selectedNego.prixFinal = savedMsg.price;
+          }
         }
-        this.loadMessages(this.selectedNego!.id);
+        if (!this.messages.some(m => m.id === savedMsg.id)) {
+          this.messages.push(savedMsg);
+          this.scrollToBottom();
+        }
         this.isSending = false;
-        this.loadData();
       },
       error: (err) => {
         console.error('Save message error:', err);

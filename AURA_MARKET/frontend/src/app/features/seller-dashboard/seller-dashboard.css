@@ -521,3 +521,62 @@
   box-shadow: none;
   background: #fff !important;
 }
+
+/* Filter Bar */
+.status-filter-bar {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc !important;
+  border-bottom: 1px solid var(--am-border);
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none; /* Firefox */
+}
+.status-filter-bar::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+.filter-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.4rem 0.8rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.filter-pill:hover {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.filter-pill.active {
+  background: var(--am-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--am-primary) !important;
+  box-shadow: 0 2px 4px rgba(99, 102, 241, 0.2);
+}
+
+.filter-pill.pill-open.active {
+  background: #3b82f6 !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+}
+
+.filter-pill.pill-accepted.active {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
+}
+
+.filter-pill.pill-closed.active {
+  background: #f43f5e !important;
+  border-color: #f43f5e !important;
+  box-shadow: 0 2px 4px rgba(244, 63, 94, 0.2);
+}

@@ -5,6 +5,7 @@ import { API_CONFIG } from '../config/api.config';
 import * as Stomp from 'stompjs';
 import SockJS from 'sockjs-client';
 import { AuthService } from './auth.service';
+import { Produit } from './product.service';
 
 export interface Negociation {
   id: string;
@@ -116,17 +117,24 @@ export class NegotiationService {
     return this.http.patch<MessageNegociation>(`${this.apiUrl}/messages/${messageId}/seen`, {}, { headers: this.getHeaders() });
   }
 
-  ajusterNegociation(nego: Negociation, prixPropose: number, history: number[], prixPlancher: number): Observable<any> {
+  ajusterNegociation(nego: Negociation, prixPropose: number, history: number[], prixPlancher: number, produit: Produit): Observable<any> {
+    const prixNegociationBase =
+      produit.prixOffre && produit.prixOffre > 0 && produit.prixOffre < produit.prix
+        ? produit.prixOffre
+        : produit.prix;
+
     const payload = {
       negociationId: nego.id,
-      prixActuel: nego.prixFinal,
-      prixMin: prixPlancher, // Real prixPlancher from the product database
+      produitId: nego.produitId,
+      prixInitial: prixNegociationBase,
+      prixActuel: nego.prixFinal || prixNegociationBase,
+      prixMin: prixPlancher,
       prixPropose: prixPropose,
       roundActuel: (nego.rounds || 0) + 1,
       roundsMax: 5,
       historiqueOffres: history
     };
-    console.log('[NegotiationService] Payload envoyé:', JSON.stringify(payload));
+    console.log('[NegotiationService] Payload manual nego:', JSON.stringify(payload));
     return this.http.post<any>(`${API_CONFIG.baseUrl}/agent/nego/manual`, payload, { headers: this.getHeaders() });
   }
 
@@ -144,6 +152,7 @@ export class NegotiationService {
   startAcheteurNegoAuto(nego: Negociation, prixCible: number, prixPlancher: number, sessionId: string): Observable<any> {
     const payload = {
       negociationId: nego.id,
+      produitId: nego.produitId,
       prixActuel: nego.prixFinal || nego.prixInitial,
       prixInitial: nego.prixInitial,
       prixMin: prixPlancher,
@@ -162,5 +171,28 @@ export class NegotiationService {
 
   commenterNegociation(payload: any): Observable<any> {
     return this.http.post<any>(`${API_CONFIG.baseUrl}/agent/acheteur/commenter`, payload, { headers: this.getHeaders() });
+  }
+
+  subscribeToUserNotifications(userId: string): Observable<any> {
+    const topic = `/topic/user/${userId}/notifications`;
+    const notificationSubject = new Subject<any>();
+    
+    const checkAndSubscribe = () => {
+      if (this.stompClient && this.stompClient.connected) {
+        this.stompClient.subscribe(topic, (sdkEvent: any) => {
+          try {
+            const notification = JSON.parse(sdkEvent.body);
+            notificationSubject.next(notification);
+          } catch (e) {
+            console.error('Error parsing notification:', e);
+          }
+        });
+      } else {
+        setTimeout(checkAndSubscribe, 100);
+      }
+    };
+    
+    checkAndSubscribe();
+    return notificationSubject.asObservable();
   }
 }

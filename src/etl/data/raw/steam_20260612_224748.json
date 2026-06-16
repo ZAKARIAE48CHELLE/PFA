@@ -1,0 +1,127 @@
+[
+  {
+    "titre": "EA SPORTS FC™ 26",
+    "prixInitial": 69.99,
+    "prixBase": 13.99,
+    "prixOffre": 13.99,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 80.01,
+        "monnaie": "EUR",
+        "dateCreation": "2026-06-12",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "2.3",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3405690/b1345663febf4f26fe4744115e8e459da3e9ee2c/capsule_231x87.jpg?t=1781025991",
+    "link": "https://store.steampowered.com/app/3405690/EA_SPORTS_FC_26/",
+    "date": "2026-06-12",
+    "source": "Steam"
+  },
+  {
+    "titre": "FINAL FANTASY VII REMAKE INTERGRADE",
+    "prixInitial": 31.99,
+    "prixBase": 11.19,
+    "prixOffre": 11.19,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 65.02,
+        "monnaie": "EUR",
+        "dateCreation": "2026-06-12",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.3",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1462040/capsule_231x87.jpg?t=1773895755",
+    "link": "https://store.steampowered.com/app/1462040/FINAL_FANTASY_VII_REMAKE_INTERGRADE/",
+    "date": "2026-06-12",
+    "source": "Steam"
+  },
+  {
+    "titre": "Hearts of Iron IV",
+    "prixInitial": 34.99,
+    "prixBase": 6.99,
+    "prixOffre": 6.99,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 80.02,
+        "monnaie": "EUR",
+        "dateCreation": "2026-06-12",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.55",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/394360/a162142ac6b9c74df733169c7755059de126d800/capsule_231x87_alt_assets_9_french.jpg?t=1781197164",
+    "link": "https://store.steampowered.com/app/394360/Hearts_of_Iron_IV/",
+    "date": "2026-06-12",
+    "source": "Steam"
+  },
+  {
+    "titre": "MECCHA CHAMELEON",
+    "prixInitial": 3.99,
+    "prixBase": 3.19,
+    "prixOffre": 3.19,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 20.05,
+        "monnaie": "EUR",
+        "dateCreation": "2026-06-12",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "3.7",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4704690/18d14b8bd834e30a6a25df5ccd7f0a6e644f1577/capsule_231x87.jpg?t=1781108224",
+    "link": "https://store.steampowered.com/app/4704690/MECCHA_CHAMELEON/",
+    "date": "2026-06-12",
+    "source": "Steam"
+  },
+  {
+    "titre": "Rust",
+    "prixInitial": 18.99,
+    "prixBase": 9.49,
+    "prixOffre": 9.49,
+    "categorie": "Gaming",
+    "location": "Steam",
+    "statut": "actif",
+    "monnaie": "EUR",
+    "offre": [
+      {
+        "typeOffre": "pourcentage",
+        "valeurOffre": 50.03,
+        "monnaie": "EUR",
+        "dateCreation": "2026-06-12",
+        "statut": "active"
+      }
+    ],
+    "seller": "Valve",
+    "rating": "4.5",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/252490/21aac0b6e20e1ba12f635e7deb730e32a51afbd5/capsule_231x87.jpg?t=1781218495",
+    "link": "https://store.steampowered.com/app/252490/Rust/",
+    "date": "2026-06-12",
+    "source": "Steam"
+  }
+]

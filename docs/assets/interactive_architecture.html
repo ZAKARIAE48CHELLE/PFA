@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuraMarket End-to-End Full Architecture</title>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- CSS Styles -->
+  <style>
+    :root {
+      --bg-dark: #080d1a;
+      --panel-bg: rgba(15, 23, 42, 0.75);
+      --panel-bg-hover: rgba(30, 41, 59, 0.85);
+      --panel-border: rgba(51, 65, 85, 0.5);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dark: #0f172a;
+      
+      /* Theme Neon Colors */
+      --color-scrape: #6366f1; /* Indigo */
+      --color-stage: #0ea5e9;  /* Sky Blue */
+      --color-etl: #14b8a6;    /* Teal */
+      --color-ai: #a855f7;     /* Purple */
+      --color-agent: #ec4899;  /* Pink */
+      --color-bi: #eab308;     /* Amber */
+      --color-app: #10b981;    /* Emerald */
+      --color-db: #f97316;     /* Orange */
+      --color-inactive: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    /* Background Canvas Particles */
+    #particles-js {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1800px;
+      margin: 0 auto;
+      padding: 24px;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #f1f5f9 30%, #a855f7 70%, #6366f1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Controls Panel */
+    .controls-panel {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 13px;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn:hover {
+      background: rgba(51, 65, 85, 0.8);
+      border-color: var(--text-muted);
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: var(--color-ai);
+      border-color: var(--color-ai);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
+    }
+
+    .btn-flow {
+      border-radius: 20px;
+    }
+
+    .btn-flow[data-flow="pipeline"] { border-color: var(--color-stage); }
+    .btn-flow[data-flow="pipeline"].active { background: var(--color-stage); box-shadow: 0 0 10px rgba(14, 165, 233, 0.4); }
+    
+    .btn-flow[data-flow="ai-agent"] { border-color: var(--color-agent); }
+    .btn-flow[data-flow="ai-agent"].active { background: var(--color-agent); box-shadow: 0 0 10px rgba(236, 72, 153, 0.4); }
+
+    .btn-flow[data-flow="chatbot"] { border-color: var(--color-etl); }
+    .btn-flow[data-flow="chatbot"].active { background: var(--color-etl); box-shadow: 0 0 10px rgba(20, 184, 166, 0.4); }
+
+    .btn-flow[data-flow="auto-neg"] { border-color: var(--color-ai); }
+    .btn-flow[data-flow="auto-neg"].active { background: var(--color-ai); box-shadow: 0 0 10px rgba(168, 85, 247, 0.4); }
+
+    .btn-flow[data-flow="manual-neg"] { border-color: var(--color-bi); }
+    .btn-flow[data-flow="manual-neg"].active { background: var(--color-bi); box-shadow: 0 0 10px rgba(234, 179, 8, 0.4); }
+
+    /* Layout Rows */
+    .architecture-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .layer-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      z-index: 10;
+    }
+
+    /* Special 3 column middle row layout */
+    .middle-row {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 24px;
+    }
+
+    /* Sub-grid layouts */
+    .scrapers-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .scrapers-sub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .staging-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .db-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    /* Cards */
+    .card-group {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .card-group::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      border-top-left-radius: 16px;
+      border-top-right-radius: 16px;
+    }
+
+    /* Theme colors for card group tops */
+    .group-scrape::before { background: var(--color-scrape); }
+    .group-stage::before { background: var(--color-stage); }
+    .group-etl::before { background: var(--color-etl); }
+    .group-ai::before { background: var(--color-ai); }
+    .group-agent::before { background: var(--color-agent); }
+    .group-bi::before { background: var(--color-bi); }
+    .group-app::before { background: var(--color-app); }
+    .group-db::before { background: var(--color-db); }
+
+    .card-group h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Nodes */
+    .node {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      position: relative;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .node:hover {
+      background: rgba(51, 65, 85, 0.6);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .node.active-flow {
+      animation: pulse-border 1.5s infinite alternate;
+    }
+
+    @keyframes pulse-border {
+      0% { box-shadow: 0 0 5px rgba(255, 255, 255, 0.1); }
+      100% { box-shadow: 0 0 15px currentColor; }
+    }
+
+    .node h4 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .node p {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 9px;
+      font-weight: 600;
+      border-radius: 4px;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* Details Panel */
+    .status-narration {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--color-ai);
+      border-radius: 12px;
+      padding: 18px 24px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      max-width: 1000px;
+      margin: 16px auto;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
+      min-height: 80px;
+      transition: all 0.3s ease;
+    }
+
+    .status-light {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background-color: var(--color-ai);
+      box-shadow: 0 0 10px var(--color-ai);
+      flex-shrink: 0;
+      animation: blink 1s infinite alternate;
+    }
+
+    @keyframes blink {
+      0% { opacity: 0.4; }
+      100% { opacity: 1; }
+    }
+
+    /* SVG Connections Canvas */
+    #svg-connections {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .conn-path {
+      fill: none;
+      stroke: var(--panel-border);
+      stroke-width: 1.5;
+      transition: stroke 0.3s, stroke-width 0.3s;
+    }
+
+    .conn-path.highlighted {
+      stroke-width: 2.5;
+      stroke-dasharray: 6 4;
+      animation: flow-dash 1s linear infinite;
+    }
+
+    @keyframes flow-dash {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    /* Specific Flows Highlight Classes */
+    .dimmed {
+      opacity: 0.25 !important;
+      filter: blur(0.5px);
+    }
+
+    /* JADE Agents grid */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    /* App platform subgrid */
+    .app-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 12px;
+    }
+    .microservices-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .fe-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    /* Flows overlays */
+    .flow-badge {
+      position: absolute;
+      top: -8px;
+      right: 12px;
+      background: #1e293b;
+      border: 1px solid var(--panel-border);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    /* Media queries */
+    @media (max-width: 1200px) {
+      .middle-row {
+        grid-template-columns: 1fr;
+      }
+      .db-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Particle Background -->
+  <div id="particles-js"></div>
+
+  <!-- SVG connections container -->
+  <svg id="svg-connections"></svg>
+
+  <div class="container">
+    <header>
+      <h1>AuraMarket End-to-End Full Architecture</h1>
+      <p>From Scraping and Data Engineering to AI, BI, JADE Agents, and Marketplace Microservices</p>
+    </header>
+
+    <!-- Controls Panel -->
+    <div class="controls-panel">
+      <button class="btn btn-tour active" id="btn-tour" onclick="startTour()">▶ Play Walkthrough</button>
+      <button class="btn" onclick="prevStep()">Prev Step</button>
+      <button class="btn" onclick="nextStep()">Next Step</button>
+      <button class="btn" onclick="clearWalkthrough()">Reset View</button>
+      
+      <div style="width: 1px; height: 24px; background: var(--panel-border); margin: 0 8px;"></div>
+      
+      <button class="btn btn-flow" data-flow="pipeline" onclick="highlightFlow('pipeline')">Pipeline Flow</button>
+      <button class="btn btn-flow" data-flow="ai-agent" onclick="highlightFlow('ai-agent')">AI & Agent Flow</button>
+      <button class="btn btn-flow" data-flow="chatbot" onclick="highlightFlow('chatbot')">Chatbot Flow</button>
+      <button class="btn btn-flow" data-flow="auto-neg" onclick="highlightFlow('auto-neg')">Auto Neg. Flow</button>
+      <button class="btn btn-flow" data-flow="manual-neg" onclick="highlightFlow('manual-neg')">Manual Neg. Flow</button>
+    </div>
+
+    <!-- The Architecture Grid -->
+    <div class="architecture-grid">
+      
+      <!-- ROW 1: Pipeline & Data Ingestion (Top) -->
+      <div class="layer-row">
+        
+        <!-- Scrapers -->
+        <div class="card-group group-scrape" id="group-scrape">
+          <h3>🕷️ 1. Sources & Scrapers</h3>
+          <div class="scrapers-grid">
+            <div class="scrapers-sub">
+              <div class="node" id="node-steam" style="color: var(--color-scrape);">
+                <h4>Steam</h4>
+                <p>Deals / Games</p>
+              </div>
+              <div class="node" id="node-jumia" style="color: var(--color-scrape);">
+                <h4>Jumia</h4>
+                <p>E-commerce</p>
+              </div>
+              <div class="node" id="node-electro" style="color: var(--color-scrape);">
+                <h4>Electro</h4>
+                <p>Appliances</p>
+              </div>
+            </div>
+            <div class="scrapers-sub" style="margin-top: 4px;">
+              <div class="node" id="node-avito" style="color: var(--color-scrape);">
+                <h4>Avito</h4>
+                <p>Classifieds</p>
+              </div>
+              <div class="node" id="node-amazon" style="color: var(--color-scrape);">
+                <h4>Amazon</h4>
+                <p>Products</p>
+              </div>
+              <div class="node" id="node-scrapers" style="color: var(--color-scrape); background: rgba(99,102,241,0.15)">
+                <h4>Scraper</h4>
+                <p>Engine Jobs</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ingestion & Staging -->
+        <div class="card-group group-stage" id="group-stage">
+          <h3>📥 2. Ingestion & Staging</h3>
+          <div class="staging-grid">
+            <div class="node" id="node-minio" style="color: var(--color-stage);">
+              <h4>MinIO Bucket</h4>
+              <p>auramarket-raw</p>
+              <span class="badge" style="background: rgba(14, 165, 233, 0.2); color: var(--color-stage);">JSONL Storage</span>
+            </div>
+            <div class="node" id="node-airbyte" style="color: var(--color-stage);">
+              <h4>Airbyte Sync</h4>
+              <p>Sync raw feeds every 5m</p>
+            </div>
+            <div class="node" id="node-stream" style="color: var(--color-stage); grid-column: span 2;">
+              <h4>Staging DB Stream</h4>
+              <p>public.auramarket_stream (raw records)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ETL / Data Engineering -->
+        <div class="card-group group-etl" id="group-etl">
+          <h3>⚙️ 3. ETL & Processing</h3>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="node" id="node-airflow" style="color: var(--color-etl);">
+              <h4>Airflow Scheduler</h4>
+              <p>DAG Orchestrator / Pipeline control</p>
+            </div>
+            <div class="node" id="node-clean" style="color: var(--color-etl);">
+              <h4>Preprocessing & Cleanup</h4>
+              <p>Currency Conv. (EUR ➔ MAD) | UUID De-duplication</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Target Warehouse -->
+        <div class="card-group group-db" id="group-dw">
+          <h3>📦 4. Target Warehouse</h3>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="node" id="node-dw-tables" style="color: var(--color-db);">
+              <h4>Warehouse Tables</h4>
+              <p>public.produits & public.offres</p>
+              <span class="badge" style="background: rgba(249, 115, 22, 0.2); color: var(--color-db);">Relational DW</span>
+            </div>
+            <div class="node" id="node-dw-view" style="color: var(--color-db);">
+              <h4>Clean Database View</h4>
+              <p>public.auramarket_clean</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- BI & Monitoring -->
+        <div class="card-group group-bi" id="group-bi">
+          <h3>📊 5. BI & Monitoring</h3>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="node" id="node-bi-dash" style="color: var(--color-bi);">
+              <h4>Live Dashboards</h4>
+              <p>KPIs | Price Trends | Offer Performance</p>
+              <span class="badge" style="background: rgba(234, 179, 8, 0.2); color: var(--color-bi);">Analytics</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 2: AI & JADE Agents (Middle) -->
+      <div class="middle-row">
+        
+        <!-- AI / Decision Layer -->
+        <div class="card-group group-ai" id="group-ai">
+          <h3>🧠 6. AI & Decision Layer</h3>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="node" id="node-ai-reg" style="color: var(--color-ai);">
+              <h4>Advanced Regression</h4>
+              <p>Optimized offer predictions</p>
+            </div>
+            <div class="node" id="node-ai-formulas" style="color: var(--color-ai);">
+              <h4>Discount Formulas</h4>
+              <p>Pricing strategy rules</p>
+            </div>
+            <div class="node" id="node-ai-qwen" style="color: var(--color-ai); grid-column: span 2;">
+              <h4>Qwen LLM Model</h4>
+              <p>Intent analysis & dialog response generation</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- JADE Agents -->
+        <div class="card-group group-agent" id="group-agent">
+          <h3>🤖 7. JADE Multi-Agent Layer</h3>
+          <div class="agents-grid">
+            <div class="node" id="node-agent-buyer" style="color: var(--color-agent);">
+              <h4>AgentAcheteur</h4>
+              <p>Automated buyer negotiating actions</p>
+            </div>
+            <div class="node" id="node-agent-seller" style="color: var(--color-agent);">
+              <h4>AgentNegociation</h4>
+              <p>Seller negotiating strategies</p>
+            </div>
+            <div class="node" id="node-agent-offer" style="color: var(--color-agent);">
+              <h4>AgentOffre</h4>
+              <p>Dynamic catalog price suggestions</p>
+            </div>
+            <div class="node" id="node-agent-security" style="color: var(--color-agent);">
+              <h4>AgentSecurite</h4>
+              <p>Suspicious offer & comment filter</p>
+            </div>
+            <div class="node" id="node-agent-bridge" style="color: var(--color-agent); grid-column: span 2; background: rgba(236,72,153,0.15)">
+              <h4>JADE Platform & Agent Bridge</h4>
+              <p>ACL messaging & Gateway communication</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 3: AuraMarket Platform & Databases (Bottom) -->
+      <div class="card-group group-app" id="group-app">
+        <h3>🛍️ 8. AuraMarket Platform</h3>
+        <div class="app-grid">
+          
+          <!-- Frontend -->
+          <div class="card-group" style="background: rgba(30, 41, 59, 0.3); border-color: rgba(51, 65, 85, 0.4);" id="panel-fe">
+            <h4 style="color: var(--color-app); margin-bottom: 8px;">Frontend (Angular)</h4>
+            <div class="fe-grid">
+              <div class="node" id="node-fe-catalog" style="color: var(--color-app);">
+                <h4>Catalog & Dashboards</h4>
+                <p>Buyer, Seller, & Admin UIs</p>
+              </div>
+              <div class="node" id="node-fe-negotiate" style="color: var(--color-app);">
+                <h4>Negotiation UI</h4>
+                <p>Live messaging & counter-offers</p>
+              </div>
+              <div class="node" id="node-fe-chatbot" style="color: var(--color-app);">
+                <h4>Chatbot UI</h4>
+                <p>LLM assistant dialog portal</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Microservices -->
+          <div class="card-group" style="background: rgba(30, 41, 59, 0.3); border-color: rgba(51, 65, 85, 0.4);" id="panel-ms">
+            <h4 style="color: var(--color-app); margin-bottom: 8px;">Microservices Backend (Docker)</h4>
+            <div class="node" id="node-srv-gateway" style="color: var(--color-app); margin-bottom: 8px;">
+              <h4>API Gateway</h4>
+              <p>Entry router & security check</p>
+            </div>
+            <div class="microservices-grid">
+              <div class="node" id="node-srv-auth" style="color: var(--color-app);">
+                <h4>auth-service</h4>
+                <p>User accounts</p>
+              </div>
+              <div class="node" id="node-srv-product" style="color: var(--color-app);">
+                <h4>product-service</h4>
+                <p>Catalog CRUD</p>
+              </div>
+              <div class="node" id="node-srv-negotiation" style="color: var(--color-app);">
+                <h4>negotiation-service</h4>
+                <p>Deals logic</p>
+              </div>
+              <div class="node" id="node-srv-audit" style="color: var(--color-app);">
+                <h4>audit-service</h4>
+                <p>Transaction log</p>
+              </div>
+              <div class="node" id="node-srv-bridge" style="color: var(--color-app); grid-column: span 2;">
+                <h4>agents-bridge</h4>
+                <p>Gateway to JADE Platform</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Databases (Absolute bottom) -->
+      <div class="card-group group-db" id="group-dbs">
+        <h3>🗄️ 9. Database Layer</h3>
+        <div class="db-grid">
+          <div class="node" id="node-db-auth" style="color: var(--color-db);">
+            <h4>Auth DB</h4>
+            <p>PostgreSQL</p>
+          </div>
+          <div class="node" id="node-db-product" style="color: var(--color-db);">
+            <h4>Product DB</h4>
+            <p>PostgreSQL</p>
+          </div>
+          <div class="node" id="node-db-negotiation" style="color: var(--color-db);">
+            <h4>Negotiation DB</h4>
+            <p>PostgreSQL</p>
+          </div>
+          <div class="node" id="node-db-audit" style="color: var(--color-db);">
+            <h4>Audit DB</h4>
+            <p>PostgreSQL</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Status Narration Box -->
+    <div class="status-narration" id="narration-box">
+      <div class="status-light" id="status-light"></div>
+      <div id="narration-text">Click "Play Walkthrough" or select a flow to inspect how the components integrate!</div>
+    </div>
+  </div>
+
+  <!-- JavaScript logic -->
+  <script>
+    // Connection links between node IDs
+    const connections = [
+      // Scraping to Minio
+      { from: "node-scrapers", to: "node-minio", flow: "pipeline", color: "var(--color-stage)" },
+      // Minio to Airbyte
+      { from: "node-minio", to: "node-airbyte", flow: "pipeline", color: "var(--color-stage)" },
+      // Airbyte to Stream DB
+      { from: "node-airbyte", to: "node-stream", flow: "pipeline", color: "var(--color-stage)" },
+      // Stream DB to Airflow
+      { from: "node-stream", to: "node-airflow", flow: "pipeline", color: "var(--color-etl)" },
+      // Airflow to Clean Preprocessing
+      { from: "node-airflow", to: "node-clean", flow: "pipeline", color: "var(--color-etl)" },
+      // Clean to Warehouse
+      { from: "node-clean", to: "node-dw-tables", flow: "pipeline", color: "var(--color-db)" },
+      // Warehouse to Clean View
+      { from: "node-dw-tables", to: "node-dw-view", flow: "pipeline", color: "var(--color-db)" },
+      // Warehouse to BI Dashboard
+      { from: "node-dw-view", to: "node-bi-dash", flow: "pipeline", color: "var(--color-bi)" },
+      
+      // Target Warehouse to AI Engine
+      { from: "node-dw-view", to: "node-ai-reg", flow: "ai-agent", color: "var(--color-ai)" },
+      { from: "node-dw-view", to: "node-ai-formulas", flow: "ai-agent", color: "var(--color-ai)" },
+      
+      // AI Engine to JADE Agent Platform
+      { from: "node-ai-reg", to: "node-agent-offer", flow: "ai-agent", color: "var(--color-agent)" },
+      { from: "node-ai-qwen", to: "node-agent-seller", flow: "ai-agent", color: "var(--color-agent)" },
+      
+      // JADE Agent Bridge to microservices
+      { from: "node-agent-bridge", to: "node-srv-bridge", flow: "ai-agent", color: "var(--color-agent)" },
+      
+      // Frontend User interaction with API Gateway
+      { from: "node-fe-catalog", to: "node-srv-gateway", flow: "pipeline", color: "var(--color-app)" },
+      { from: "node-srv-gateway", to: "node-srv-product", flow: "pipeline", color: "var(--color-app)" },
+      
+      // Chatbot Flow Path
+      { from: "node-fe-chatbot", to: "node-srv-gateway", flow: "chatbot", color: "var(--color-etl)" },
+      { from: "node-srv-gateway", to: "node-srv-bridge", flow: "chatbot", color: "var(--color-etl)" },
+      { from: "node-srv-bridge", to: "node-agent-bridge", flow: "chatbot", color: "var(--color-agent)" },
+      { from: "node-agent-bridge", to: "node-ai-qwen", flow: "chatbot", color: "var(--color-ai)" },
+      
+      // Auto negotiation flow (Agent to Agent)
+      { from: "node-fe-negotiate", to: "node-srv-gateway", flow: "auto-neg", color: "var(--color-ai)" },
+      { from: "node-srv-gateway", to: "node-srv-negotiation", flow: "auto-neg", color: "var(--color-ai)" },
+      { from: "node-srv-negotiation", to: "node-srv-bridge", flow: "auto-neg", color: "var(--color-ai)" },
+      { from: "node-srv-bridge", to: "node-agent-bridge", flow: "auto-neg", color: "var(--color-agent)" },
+      { from: "node-agent-bridge", to: "node-agent-buyer", flow: "auto-neg", color: "var(--color-agent)" },
+      { from: "node-agent-buyer", to: "node-agent-seller", flow: "auto-neg", color: "var(--color-agent)" },
+      { from: "node-agent-seller", to: "node-agent-security", flow: "auto-neg", color: "var(--color-agent)" },
+      
+      // Manual negotiation flow
+      { from: "node-fe-negotiate", to: "node-srv-gateway", flow: "manual-neg", color: "var(--color-bi)" },
+      { from: "node-srv-gateway", to: "node-srv-negotiation", flow: "manual-neg", color: "var(--color-bi)" },
+      
+      // Services to DB mappings
+      { from: "node-srv-auth", to: "node-db-auth", flow: "pipeline", color: "var(--color-db)" },
+      { from: "node-srv-product", to: "node-db-product", flow: "pipeline", color: "var(--color-db)" },
+      { from: "node-srv-negotiation", to: "node-db-negotiation", flow: "pipeline", color: "var(--color-db)" },
+      { from: "node-srv-audit", to: "node-db-audit", flow: "pipeline", color: "var(--color-db)" },
+    ];
+
+    // Tour walkthrough steps definition
+    const tourSteps = [
+      {
+        targets: ["group-scrape", "node-steam", "node-jumia", "node-electro", "node-avito", "node-amazon", "node-scrapers"],
+        narration: "<strong>1. Scraping Layer:</strong> Custom python scrapers extract product data, initial listings, pricing, and stock metrics from major online platforms.",
+        color: "var(--color-scrape)"
+      },
+      {
+        targets: ["group-stage", "node-minio", "node-airbyte", "node-stream"],
+        narration: "<strong>2. Ingestion & Staging:</strong> Scraped files land in MinIO raw buckets and are read by Airbyte sync processes to fill PostgreSQL staging stream tables.",
+        color: "var(--color-stage)"
+      },
+      {
+        targets: ["group-etl", "node-airflow", "node-clean"],
+        narration: "<strong>3. ETL Orchestration:</strong> Apache Airflow triggers the pretreatment scripts. Currency converts to MAD, UUID generation de-duplicates records, and catalogs are mapped.",
+        color: "var(--color-etl)"
+      },
+      {
+        targets: ["group-dw", "node-dw-tables", "node-dw-view"],
+        narration: "<strong>4. Data Warehouse:</strong> Curated products are loaded into production catalog tables. Materialized database views expose cleaned data schemas.",
+        color: "var(--color-db)"
+      },
+      {
+        targets: ["group-bi", "node-bi-dash"],
+        narration: "<strong>5. BI & Insights:</strong> Live dashboards read processed records directly to display market KPIs, pricing histories, and seller performance metrics.",
+        color: "var(--color-bi)"
+      },
+      {
+        targets: ["group-ai", "node-ai-reg", "node-ai-formulas", "node-ai-qwen"],
+        narration: "<strong>6. AI Intelligence Layer:</strong> Regression models evaluate price points, formulas enforce discount structures, and Qwen LLM manages semantic customer conversations.",
+        color: "var(--color-ai)"
+      },
+      {
+        targets: ["group-agent", "node-agent-buyer", "node-agent-seller", "node-agent-offer", "node-agent-security", "node-agent-bridge"],
+        narration: "<strong>7. JADE Agent Layer:</strong> Dedicated agent types manage automated bidding, seller side responses, fraud comment filtering, and pricing guidelines.",
+        color: "var(--color-agent)"
+      },
+      {
+        targets: ["group-app", "panel-fe", "node-fe-catalog", "node-fe-negotiate", "node-fe-chatbot"],
+        narration: "<strong>8. AuraMarket UI Frontend:</strong> Angular-based client interfaces offer catalog searching, custom dashboards, and interactive chat portals.",
+        color: "var(--color-app)"
+      },
+      {
+        targets: ["panel-ms", "node-srv-gateway", "node-srv-auth", "node-srv-product", "node-srv-negotiation", "node-srv-audit", "node-srv-bridge"],
+        narration: "<strong>9. Microservices Backend:</strong> Discrete services run via Docker containers to manage traffic routing, identity, catalog updates, audits, and agent translation bridges.",
+        color: "var(--color-app)"
+      },
+      {
+        targets: ["group-dbs", "node-db-auth", "node-db-product", "node-db-negotiation", "node-db-audit"],
+        narration: "<strong>10. Database Layer:</strong> Production PostgreSQL databases store isolated state schemas for authentication, products, deals, and audit trails.",
+        color: "var(--color-db)"
+      }
+    ];
+
+    let currentStepIdx = -1;
+    let tourTimer = null;
+    let currentFlow = null;
+
+    // Draw dynamic connections
+    function drawConnections() {
+      const svg = document.getElementById("svg-connections");
+      svg.innerHTML = ""; // Clear existing lines
+      
+      const svgRect = svg.getBoundingClientRect();
+
+      connections.forEach((conn) => {
+        const fromEl = document.getElementById(conn.from);
+        const toEl = document.getElementById(conn.to);
+        
+        if (!fromEl || !toEl) return;
+        
+        const fromRect = fromEl.getBoundingClientRect();
+        const toRect = toEl.getBoundingClientRect();
+        
+        // Calculate coordinate offsets relative to SVG canvas
+        const x1 = (fromRect.left + fromRect.right) / 2 - svgRect.left;
+        const y1 = (fromRect.top + fromRect.bottom) / 2 - svgRect.top;
+        
+        const x2 = (toRect.left + toRect.right) / 2 - svgRect.left;
+        const y2 = (toRect.top + toRect.bottom) / 2 - svgRect.top;
+        
+        // Draw standard straight or curved path
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        
+        // Draw slightly curved lines to make it look premium
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        let d;
+        
+        if (Math.abs(dy) < 50) {
+          // Straight horizontal line
+          d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        } else {
+          // Curved S-shape
+          const controlOffset = Math.min(100, Math.abs(dx) / 2);
+          d = `M ${x1} ${y1} C ${x1 + controlOffset} ${y1}, ${x2 - controlOffset} ${y2}, ${x2} ${y2}`;
+        }
+        
+        path.setAttribute("d", d);
+        path.setAttribute("class", "conn-path");
+        path.setAttribute("id", `conn-${conn.from}-${conn.to}`);
+        path.style.stroke = conn.color;
+        
+        // Add flow class details
+        path.dataset.flow = conn.flow;
+        
+        svg.appendChild(path);
+      });
+    }
+
+    // Run connections drawing on load and resize
+    window.addEventListener("load", () => {
+      drawConnections();
+      setTimeout(drawConnections, 500); // Recalculate slightly delayed for flex/grid layouts
+    });
+    window.addEventListener("resize", drawConnections);
+
+    // Flow selector logic
+    function highlightFlow(flowName) {
+      clearWalkthrough();
+      currentFlow = flowName;
+      
+      // Deactivate all flow buttons
+      document.querySelectorAll(".btn-flow").forEach(btn => btn.classList.remove("active"));
+      
+      const activeBtn = document.querySelector(`.btn-flow[data-flow="${flowName}"]`);
+      if (activeBtn) activeBtn.classList.add("active");
+      
+      // Update narration box
+      let flowText = "";
+      let flowColor = "var(--color-ai)";
+      
+      if (flowName === "pipeline") {
+        flowText = "<strong>Data Pipeline Sync Flow:</strong> Raw scraped JSONL tables in MinIO are synced by Airbyte into staging DB, transformed by Airflow ETL, and loaded into target DW schemas for BI dashboards.";
+        flowColor = "var(--color-stage)";
+      } else if (flowName === "ai-agent") {
+        flowText = "<strong>AI & Multi-Agent Integration:</strong> Product catalogs feed regression analytics. AI pricing rules trigger JADE Agent actions, communicating via the Bridge microservice.";
+        flowColor = "var(--color-agent)";
+      } else if (flowName === "chatbot") {
+        flowText = "<strong>Chatbot LLM Assistant Flow:</strong> User inputs in Chatbot UI go to API Gateway ➔ bridge ➔ JADE system ➔ Qwen LLM for intent extraction, querying products to return answers.";
+        flowColor = "var(--color-etl)";
+      } else if (flowName === "auto-neg") {
+        flowText = "<strong>Auto-Negotiation (Agent-to-Agent):</strong> Buyer starts auto negotiations, delegating to AgentAcheteur, which negotiates directly with AgentNegociation and AgentSecurite under Qwen safety controls.";
+        flowColor = "var(--color-ai)";
+      } else if (flowName === "manual-neg") {
+        flowText = "<strong>Manual Negotiation (Real-time Chat):</strong> Normal buyer-to-seller negotiation chat directly maps through Gateway and Negotiation microservice to isolated Postgres instances.";
+        flowColor = "var(--color-bi)";
+      }
+      
+      updateNarration(flowText, flowColor);
+
+      // Dim all components
+      const nodesList = document.querySelectorAll(".node, .card-group");
+      nodesList.forEach(n => n.classList.add("dimmed"));
+      
+      // Un-dim elements matching flow
+      const activeNodes = new Set();
+      const activePaths = [];
+
+      connections.forEach(conn => {
+        if (conn.flow === flowName) {
+          activeNodes.add(conn.from);
+          activeNodes.add(conn.to);
+          activePaths.push(`conn-${conn.from}-${conn.to}`);
+        }
+      });
+      
+      // Activate target nodes and make lines glow
+      activeNodes.forEach(id => {
+        const node = document.getElementById(id);
+        if (node) {
+          node.classList.remove("dimmed");
+          node.classList.add("active-flow");
+          // Ensure parent group card also lights up
+          const parentGroup = node.closest(".card-group");
+          if (parentGroup) parentGroup.classList.remove("dimmed");
+        }
+      });
+      
+      // Draw highlighted paths
+      document.querySelectorAll(".conn-path").forEach(path => {
+        if (activePaths.includes(path.id)) {
+          path.classList.add("highlighted");
+          path.style.strokeWidth = "3px";
+        } else {
+          path.classList.add("dimmed");
+        }
+      });
+    }
+
+    // Walkthrough Tour Logic
+    function startTour() {
+      clearWalkthrough();
+      document.getElementById("btn-tour").innerText = "⏸ Pause Tour";
+      document.getElementById("btn-tour").onclick = pauseTour;
+      
+      currentStepIdx = 0;
+      runStep();
+    }
+
+    function pauseTour() {
+      if (tourTimer) clearInterval(tourTimer);
+      document.getElementById("btn-tour").innerText = "▶ Resume Tour";
+      document.getElementById("btn-tour").onclick = resumeTour;
+    }
+
+    function resumeTour() {
+      document.getElementById("btn-tour").innerText = "⏸ Pause Tour";
+      document.getElementById("btn-tour").onclick = pauseTour;
+      runStep();
+    }
+
+    function runStep() {
+      if (currentStepIdx < 0 || currentStepIdx >= tourSteps.length) {
+        clearWalkthrough();
+        return;
+      }
+
+      showStep(currentStepIdx);
+      
+      // Advance automatically every 6 seconds
+      tourTimer = setTimeout(() => {
+        currentStepIdx++;
+        if (currentStepIdx < tourSteps.length) {
+          runStep();
+        } else {
+          clearWalkthrough();
+        }
+      }, 6000);
+    }
+
+    function showStep(index) {
+      if (tourTimer) clearTimeout(tourTimer);
+      
+      // Dim all components
+      document.querySelectorAll(".node, .card-group, .conn-path").forEach(n => {
+        n.classList.add("dimmed");
+        n.classList.remove("active-flow");
+      });
+
+      const step = tourSteps[index];
+      
+      // Highlight targets
+      step.targets.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.remove("dimmed");
+          if (el.classList.contains("node")) {
+            el.classList.add("active-flow");
+          }
+        }
+      });
+
+      // Highlight connections inside the step's group
+      connections.forEach(conn => {
+        const fromEl = document.getElementById(conn.from);
+        const toEl = document.getElementById(conn.to);
+        if (fromEl && toEl && !fromEl.classList.contains("dimmed") && !toEl.classList.contains("dimmed")) {
+          const path = document.getElementById(`conn-${conn.from}-${conn.to}`);
+          if (path) {
+            path.classList.remove("dimmed");
+            path.classList.add("highlighted");
+          }
+        }
+      });
+
+      updateNarration(step.narration, step.color);
+    }
+
+    function nextStep() {
+      pauseTour();
+      currentStepIdx = (currentStepIdx + 1) % tourSteps.length;
+      showStep(currentStepIdx);
+    }
+
+    // Go back one step
+    function prevStep() {
+      pauseTour();
+      currentStepIdx = (currentStepIdx - 1 + tourSteps.length) % tourSteps.length;
+      showStep(currentStepIdx);
+    }
+
+    function updateNarration(htmlText, color) {
+      const box = document.getElementById("narration-box");
+      const light = document.getElementById("status-light");
+      const text = document.getElementById("narration-text");
+      
+      box.style.borderColor = color;
+      box.style.boxShadow = `0 0 15px ${color}`;
+      light.style.backgroundColor = color;
+      light.style.boxShadow = `0 0 10px ${color}`;
+      text.innerHTML = htmlText;
+    }
+
+    function clearWalkthrough() {
+      if (tourTimer) clearTimeout(tourTimer);
+      currentStepIdx = -1;
+      currentFlow = null;
+      
+      // Reset all buttons
+      document.getElementById("btn-tour").innerText = "▶ Play Walkthrough";
+      document.getElementById("btn-tour").onclick = startTour;
+      document.querySelectorAll(".btn-flow").forEach(btn => btn.classList.remove("active"));
+
+      // Reset styles
+      document.querySelectorAll(".node, .card-group, .conn-path").forEach(n => {
+        n.classList.remove("dimmed");
+        n.classList.remove("active-flow");
+        if (n.classList.contains("conn-path")) {
+          n.classList.remove("highlighted");
+          n.style.strokeWidth = "1.5px";
+        }
+      });
+
+      updateNarration("Click \"Play Walkthrough\" or select a flow to inspect how the components integrate!", "var(--color-ai)");
+    }
+  </script>
+</body>
+</html>

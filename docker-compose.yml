@@ -1,0 +1,183 @@
+services:
+  # --- MINIO OBJECT STORAGE ---
+  minio:
+    image: quay.io/minio/minio
+    container_name: minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123
+    command: server /data --console-address :9001
+    volumes:
+      - minio_data:/data
+    restart: always
+
+  # --- MAIN DATABASE CATALOG (POSTGRES) ---
+  postgres:
+    image: postgres:15-alpine
+    container_name: auramarket-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1708
+    volumes:
+      - ./AURA_MARKET/microservices/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: auramarket-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@auramarket.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - ./AURA_MARKET/microservices/pgadmin-servers.json:/pgadmin4/servers.json
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    restart: always
+
+  # --- SPRING BOOT MICROSERVICES ---
+  api-gateway:
+    build:
+      context: ./AURA_MARKET/microservices/api-gateway
+    container_name: auramarket-api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - auth-service
+      - product-service
+      - negotiation-service
+      - audit-service
+    restart: always
+
+  auth-service:
+    build:
+      context: ./AURA_MARKET/microservices/auth-service
+    container_name: auramarket-auth-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/auramarket_auth
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1708
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  product-service:
+    build:
+      context: ./AURA_MARKET/microservices/product-service
+    container_name: auramarket-product-service
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/auramarket_product
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1708
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  negotiation-service:
+    build:
+      context: ./AURA_MARKET/microservices/negotiation-service
+    container_name: auramarket-negotiation-service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/auramarket_negotiation
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1708
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  audit-service:
+    build:
+      context: ./AURA_MARKET/microservices/audit-service
+    container_name: auramarket-audit-service
+    ports:
+      - "8084:8084"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/auramarket_audit
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=1708
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  agents-bridge:
+    build:
+      context: ./AURA_MARKET/agents
+    container_name: auramarket-agents
+    ports:
+      - "8085:8085"
+      - "1099:1099"
+    environment:
+      - ML_API_URL=http://host.docker.internal:5000
+    restart: always
+
+  # --- AIRFLOW ORCHESTRATOR ---
+  airflow-postgres:
+    image: postgres:15
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    ports:
+      - "5434:5432"
+    restart: always
+
+  airflow:
+    image: apache/airflow:2.9.3
+    container_name: airflow
+    depends_on:
+      - airflow-postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-airbyte==3.7.0 apache-airflow-providers-postgres==5.11.0 pandas psycopg2-binary boto3"
+      AIRFLOW_CONN_AIRBYTE_CONN: 'http://admin%40gmail.com:nHmxMVFDofuZq3V6LjWBDRHmJq7K88VL@airbyte-abctl-control-plane:80'
+      AIRFLOW_CONN_AURAMARKET_POSTGRES_CONN: 'postgresql://postgres:1708@auramarket-postgres:5432/auramarket_product'
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+    ports:
+      - "8086:8080"
+    command: bash -c "airflow db init && airflow users create --username admin --password admin --firstname admin --lastname admin --role Admin --email admin@example.com || true && airflow webserver & airflow scheduler"
+    restart: always
+    networks:
+      - default
+      - kind
+
+volumes:
+  postgres_data:
+    name: microservices_postgres_data
+    external: true
+  minio_data:
+
+networks:
+  default:
+    name: microservices_default
+  kind:
+    external: true

@@ -111,6 +111,10 @@ public class AgentNegociation extends Agent {
         double prixActuel = toDouble(input.get("prixActuel"));
         double prixPlancher = toDouble(input.get("prixMin"));
         double prixPropose = toDouble(input.get("prixPropose"));
+
+        System.out.println("[NEGO PRICE BASIS] prixActuel received=" + prixActuel);
+        System.out.println("[NEGO PRICE BASIS] prixMin received=" + prixPlancher);
+        System.out.println("[NEGO PRICE BASIS] prixPropose received=" + prixPropose);
         int roundActuel = toInt(input.get("roundActuel"));
         int roundsMax = toInt(input.get("roundsMax"));
         List<Number> historique = (List<Number>) input.get("historiqueOffres");

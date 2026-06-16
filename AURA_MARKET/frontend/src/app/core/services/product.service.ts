@@ -18,6 +18,8 @@ export interface Produit {
   vendeurId: string;
   prixOffre?: number;
   prixNegocie?: number;
+  prixNegociationBase?: number;
+  hasActiveOffer?: boolean;
 }
 
 export interface Offre {

@@ -15,11 +15,28 @@
         <h5 class="mb-0 fw-bold"><i class="bi bi-chat-left-dots-fill me-2 text-primary"></i> Mes Négos</h5>
         <div class="d-flex gap-2 align-items-center">
           <span *ngIf="getGlobalUnreadCount() > 0" class="badge bg-danger rounded-pill pulse-badge">{{ getGlobalUnreadCount() }}</span>
-          <span class="badge bg-light text-dark border">{{ negociations.length }}</span>
+          <span class="badge bg-light text-dark border">{{ filteredNegociations.length }}</span>
         </div>
       </div>
+      
+      <!-- Status Filters -->
+      <div class="status-filter-bar px-3 py-2 bg-light border-bottom d-flex gap-1 overflow-x-auto custom-scrollbar">
+        <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'ALL'" (click)="setStatusFilter('ALL')">
+          Toutes
+        </button>
+        <button type="button" class="filter-pill pill-open" [class.active]="selectedStatusFilter === 'OPEN'" (click)="setStatusFilter('OPEN')">
+          En cours
+        </button>
+        <button type="button" class="filter-pill pill-accepted" [class.active]="selectedStatusFilter === 'ACCEPTED'" (click)="setStatusFilter('ACCEPTED')">
+          Acceptées
+        </button>
+        <button type="button" class="filter-pill pill-closed" [class.active]="selectedStatusFilter === 'CLOSED'" (click)="setStatusFilter('CLOSED')">
+          Fermées
+        </button>
+      </div>
+
       <div class="nego-list-scroll custom-scrollbar">
-        <div *ngFor="let n of negociations" class="nego-list-item" [class.active]="selectedNego?.id === n.id"
+        <div *ngFor="let n of filteredNegociations" class="nego-list-item" [class.active]="selectedNego?.id === n.id"
           (click)="selectNego(n)">
           <div class="d-flex align-items-center gap-3">
             <div class="nego-mini-img shadow-sm" [class.border-success]="n.status === 'ACCEPTED'">
@@ -57,9 +74,9 @@
           </div>
         </div>
 
-        <div *ngIf="negociations.length === 0" class="p-5 text-center text-muted opacity-50">
+        <div *ngIf="filteredNegociations.length === 0" class="p-5 text-center text-muted opacity-50">
           <i class="bi bi-chat-square-dots fs-1 mb-3 d-block"></i>
-          <p>Aucune négociation active</p>
+          <p>Aucune négociation</p>
         </div>
       </div>
     </div>
@@ -95,6 +112,22 @@
               *ngIf="selectedNego.status === 'OPEN'" [disabled]="isSending">
               <i class="bi bi-check-lg"></i> Payer {{ selectedNego.prixFinal | number:'1.0-0' }} MAD
             </button>
+          </div>
+        </div>
+
+        <!-- Pricing Info Banner -->
+        <div class="pricing-info-banner px-4 py-2 border-bottom d-flex flex-wrap gap-4 align-items-center" *ngIf="getProduitForNego(selectedNego.produitId) as prod">
+          <div class="price-item">
+            <span class="text-muted small">Prix initial :</span>
+            <strong class="text-dark small">{{ prod.prix | number:'1.2-2' }} MAD</strong>
+          </div>
+          <div class="price-item" *ngIf="prod.prixOffre && prod.prixOffre > 0 && prod.prixOffre < prod.prix">
+            <span class="text-muted small">Prix en offre :</span>
+            <strong class="text-danger small">{{ prod.prixOffre | number:'1.2-2' }} MAD</strong>
+          </div>
+          <div class="price-item border-start ps-3">
+            <span class="text-muted small">Négociation basée sur :</span>
+            <strong class="text-primary small">{{ (prod.prixOffre && prod.prixOffre > 0 && prod.prixOffre < prod.prix ? prod.prixOffre : prod.prix) | number:'1.2-2' }} MAD</strong>
           </div>
         </div>
 
