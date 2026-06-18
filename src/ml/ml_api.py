@@ -135,8 +135,8 @@ def detect_comment():
         
         # --- AJUSTEMENT SÉMANTIQUE POUR LES CAS COURTS ---
         # Si le modèle est trop sévère sur les textes courts mais positifs
-        mots_positifs = ["bon", "bien", "super", "parfait", "excellent", "top", "merci", "génial"]
-        if X_manual[0][0] <= 3 and any(m in text.lower() for m in mots_positifs) and note >= 3:
+        mots_positifs = ["bon", "bien", "super", "parfait", "excellent", "top", "merci", "génial", "nice", "good", "great", "awesome", "amazing", "love"]
+        if X_manual[0][0] <= 15 and any(m in text.lower() for m in mots_positifs) and note >= 3:
             if score_fake > 0.5:
                 score_fake = 0.15 # On force l'acceptation
                 logger.info(f"Ajustement sémantique appliqué pour commentaire court positif")
