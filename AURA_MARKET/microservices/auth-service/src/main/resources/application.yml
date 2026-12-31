@@ -18,6 +18,12 @@ spring:
         format_sql: true
     show-sql: true
 
+# Mot de passe des comptes de démonstration (voir DemoAccountInitializer).
+# Vide = ces comptes restent bloqués tant qu'ils n'ont pas de mot de passe.
+demo:
+  accounts:
+    password: ${DEMO_ACCOUNTS_PASSWORD:}
+
 jwt:
   secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
   expiration: 86400000 # 24 hours

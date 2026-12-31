@@ -405,16 +405,15 @@ services:
 
 | # | Problème | Localisation | Sévérité |
 |---|----------|-------------|----------|
-| 1 | **Backdoor password123** non supprimé en prod | `AuthService.java:36` | 🔴 CRITIQUE |
-| 2 | **Aucun filtre JWT** sur l'API Gateway — les routes ne sont pas protégées côté backend | `api-gateway/application.yml` | 🔴 CRITIQUE |
-| 3 | **Scheduler d'expiration de commandes** absent — les commandes ne passent jamais à `EXPIREE` automatiquement | `CommandeService` | 🟠 IMPORTANT |
-| 4 | **Scheduler d'expiration d'offres** absent — les offres ne passent jamais à `EXPIREE` | `ProductService` | 🟠 IMPORTANT |
-| 5 | **ML API non containerisée** — le service Python Flask (`:5000`) n'est pas dans `docker-compose.yml` | `docker-compose.yml` | 🟠 IMPORTANT |
-| 6 | **`Audit.timestamp` absent** — l'entité `Audit` n'a pas de champ date/heure | `Audit.java` | 🟡 MOYEN |
-| 7 | **Rôle `SUPERVISEUR` non géré à l'inscription** — `register()` ne crée que `VENDEUR` ou `ACHETEUR` | `AuthService.java:52` | 🟡 MOYEN |
-| 8 | **`prixOffre` nullable sans typage strict** — cause des erreurs TypeScript (`possibly undefined`) | `list-produit.ts:46` | 🟡 MOYEN |
-| 9 | **`Negociation.prixInitial` jamais initialisée** — reste `null` si non fourni | `NegociationService.java` | 🟡 MOYEN |
-| 10 | **Pas de gestion REJETEE/EXPIREE** des offres côté agent | `AgentNegociation` | 🟢 MINEUR |
+| 1 | **Aucun filtre JWT** sur l'API Gateway — les routes ne sont pas protégées côté backend | `api-gateway/application.yml` | 🔴 CRITIQUE |
+| 2 | **Scheduler d'expiration de commandes** absent — les commandes ne passent jamais à `EXPIREE` automatiquement | `CommandeService` | 🟠 IMPORTANT |
+| 3 | **Scheduler d'expiration d'offres** absent — les offres ne passent jamais à `EXPIREE` | `ProductService` | 🟠 IMPORTANT |
+| 4 | **ML API non containerisée** — le service Python Flask (`:5000`) n'est pas dans `docker-compose.yml` | `docker-compose.yml` | 🟠 IMPORTANT |
+| 5 | **`Audit.timestamp` absent** — l'entité `Audit` n'a pas de champ date/heure | `Audit.java` | 🟡 MOYEN |
+| 6 | **Rôle `SUPERVISEUR` non géré à l'inscription** — `register()` ne crée que `VENDEUR` ou `ACHETEUR` | `AuthService.java:52` | 🟡 MOYEN |
+| 7 | **`prixOffre` nullable sans typage strict** — cause des erreurs TypeScript (`possibly undefined`) | `list-produit.ts:46` | 🟡 MOYEN |
+| 8 | **`Negociation.prixInitial` jamais initialisée** — reste `null` si non fourni | `NegociationService.java` | 🟡 MOYEN |
+| 9 | **Pas de gestion REJETEE/EXPIREE** des offres côté agent | `AgentNegociation` | 🟢 MINEUR |
 
 ### 9.2 Points d'extension identifiés
 

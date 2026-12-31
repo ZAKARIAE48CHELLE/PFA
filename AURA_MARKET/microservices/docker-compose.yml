@@ -52,6 +52,7 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/auramarket_auth
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=1708
+      - DEMO_ACCOUNTS_PASSWORD=${DEMO_ACCOUNTS_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

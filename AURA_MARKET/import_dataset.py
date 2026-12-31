@@ -136,12 +136,12 @@ def ensure_databases_and_tables():
             role VARCHAR(50) NOT NULL
         );
     """)
-    # Seed default users
+    # Seed default users (no usable password: auth-service sets one at startup from DEMO_ACCOUNTS_PASSWORD)
     cur_auth.execute("""
         INSERT INTO utilisateurs (id, email, mdp_hash, role) VALUES
-            ('a0000000-0000-0000-0000-000000000001', 'admin@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'SUPERVISEUR'),
-            ('a0000000-0000-0000-0000-000000000002', 'vendeur@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'VENDEUR'),
-            ('a0000000-0000-0000-0000-000000000003', 'acheteur@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'ACHETEUR')
+            ('a0000000-0000-0000-0000-000000000001', 'admin@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'SUPERVISEUR'),
+            ('a0000000-0000-0000-0000-000000000002', 'vendeur@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'VENDEUR'),
+            ('a0000000-0000-0000-0000-000000000003', 'acheteur@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'ACHETEUR')
         ON CONFLICT (email) DO NOTHING;
     """)
     cur_auth.close()

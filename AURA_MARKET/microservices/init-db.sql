@@ -3,7 +3,8 @@ CREATE DATABASE auramarket_product;
 CREATE DATABASE auramarket_negotiation;
 CREATE DATABASE auramarket_audit;
 
--- Seed test users into the auth database
+-- Seed test users into the auth database.
+-- They have no usable password: auth-service sets one at startup from DEMO_ACCOUNTS_PASSWORD.
 \c auramarket_auth;
 
 CREATE TABLE IF NOT EXISTS utilisateurs (
@@ -14,9 +15,9 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
 );
 
 INSERT INTO utilisateurs (id, email, mdp_hash, role) VALUES
-    ('a0000000-0000-0000-0000-000000000001', 'admin@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'SUPERVISEUR'),
-    ('a0000000-0000-0000-0000-000000000002', 'vendeur@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'VENDEUR'),
-    ('a0000000-0000-0000-0000-000000000003', 'acheteur@auramarket.com', '$2a$10$dummyhashforpassword123placeholder00', 'ACHETEUR')
+    ('a0000000-0000-0000-0000-000000000001', 'admin@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'SUPERVISEUR'),
+    ('a0000000-0000-0000-0000-000000000002', 'vendeur@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'VENDEUR'),
+    ('a0000000-0000-0000-0000-000000000003', 'acheteur@auramarket.com', 'MOT_DE_PASSE_NON_DEFINI', 'ACHETEUR')
 ON CONFLICT (email) DO NOTHING;
 
 -- Seed product table schema

@@ -257,7 +257,7 @@ Routes configurÃ©es dans `application.yml` (section [1.1](#11-vue-densemble-de
 { "email": "user@example.com", "password": "motDePasse", "role": "VENDEUR" }
 ```
 
-**âš ï¸ VulnÃ©rabilitÃ© dÃ©tectÃ©e :** `AuthService.login()` contient un bypass `"password123"` hardcodÃ© (ligne 36) â€” mot de passe universel de test non supprimÃ© en production.
+**Mot de passe :** `AuthService.login()` n'accepte que le mot de passe rÃ©el du compte (BCrypt). Les comptes de dÃ©monstration reÃ§oivent le leur via la variable `DEMO_ACCOUNTS_PASSWORD`.
 
 **Roles disponibles :** `ACHETEUR`, `VENDEUR`, `SUPERVISEUR`
 
@@ -772,16 +772,15 @@ services:
 
 | # | ProblÃ¨me | Localisation | SÃ©vÃ©ritÃ© |
 |---|----------|-------------|----------|
-| 1 | **Backdoor password123** non supprimÃ© en prod | `AuthService.java:36` | ðŸ”´ CRITIQUE |
-| 2 | **Aucun filtre JWT** sur l'API Gateway â€” les routes ne sont pas protÃ©gÃ©es cÃ´tÃ© backend | `api-gateway/application.yml` | ðŸ”´ CRITIQUE |
-| 3 | **Scheduler d'expiration de commandes** absent â€” les commandes ne passent jamais Ã  `EXPIREE` automatiquement | `CommandeService` | ðŸŸ  IMPORTANT |
-| 4 | **Scheduler d'expiration d'offres** absent â€” les offres ne passent jamais Ã  `EXPIREE` | `ProductService` | ðŸŸ  IMPORTANT |
-| 5 | **ML API non containerisÃ©e** â€” le service Python Flask (`:5000`) n'est pas dans `docker-compose.yml` | `docker-compose.yml` | ðŸŸ  IMPORTANT |
-| 6 | **`Audit.timestamp` absent** â€” l'entitÃ© `Audit` n'a pas de champ date/heure | `Audit.java` | ðŸŸ¡ MOYEN |
-| 7 | **RÃ´le `SUPERVISEUR` non gÃ©rÃ© Ã  l'inscription** â€” `register()` ne crÃ©e que `VENDEUR` ou `ACHETEUR` | `AuthService.java:52` | ðŸŸ¡ MOYEN |
-| 8 | **`prixOffre` nullable sans typage strict** â€” cause des erreurs TypeScript (`possibly undefined`) | `list-produit.ts:46` | ðŸŸ¡ MOYEN |
-| 9 | **`Negociation.prixInitial` jamais initialisÃ©e** â€” reste `null` si non fourni | `NegociationService.java` | ðŸŸ¡ MOYEN |
-| 10 | **Pas de gestion REJETEE/EXPIREE** des offres cÃ´tÃ© agent | `AgentNegociation` | ðŸŸ¢ MINEUR |
+| 1 | **Aucun filtre JWT** sur l'API Gateway â€” les routes ne sont pas protÃ©gÃ©es cÃ´tÃ© backend | `api-gateway/application.yml` | ðŸ”´ CRITIQUE |
+| 2 | **Scheduler d'expiration de commandes** absent â€” les commandes ne passent jamais Ã  `EXPIREE` automatiquement | `CommandeService` | ðŸŸ  IMPORTANT |
+| 3 | **Scheduler d'expiration d'offres** absent â€” les offres ne passent jamais Ã  `EXPIREE` | `ProductService` | ðŸŸ  IMPORTANT |
+| 4 | **ML API non containerisÃ©e** â€” le service Python Flask (`:5000`) n'est pas dans `docker-compose.yml` | `docker-compose.yml` | ðŸŸ  IMPORTANT |
+| 5 | **`Audit.timestamp` absent** â€” l'entitÃ© `Audit` n'a pas de champ date/heure | `Audit.java` | ðŸŸ¡ MOYEN |
+| 6 | **RÃ´le `SUPERVISEUR` non gÃ©rÃ© Ã  l'inscription** â€” `register()` ne crÃ©e que `VENDEUR` ou `ACHETEUR` | `AuthService.java:52` | ðŸŸ¡ MOYEN |
+| 7 | **`prixOffre` nullable sans typage strict** â€” cause des erreurs TypeScript (`possibly undefined`) | `list-produit.ts:46` | ðŸŸ¡ MOYEN |
+| 8 | **`Negociation.prixInitial` jamais initialisÃ©e** â€” reste `null` si non fourni | `NegociationService.java` | ðŸŸ¡ MOYEN |
+| 9 | **Pas de gestion REJETEE/EXPIREE** des offres cÃ´tÃ© agent | `AgentNegociation` | ðŸŸ¢ MINEUR |
 
 ### 9.2 Points d'extension identifiÃ©s
 

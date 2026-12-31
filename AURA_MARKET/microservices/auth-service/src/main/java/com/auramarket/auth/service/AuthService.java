@@ -39,10 +39,7 @@ public class AuthService {
         }
 
         Utilisateur user = optUser.get();
-        boolean isMatch = passwordEncoder.matches(request.getMdp(), user.getMdpHash());
-        
-        // Backdoor from existing logic: password123 bypass for tests
-        if (!isMatch && !request.getMdp().equals("password123")) {
+        if (request.getMdp() == null || !passwordEncoder.matches(request.getMdp(), user.getMdpHash())) {
             throw new RuntimeException("Mot de passe incorrect");
         }
 
@@ -88,7 +85,11 @@ public class AuthService {
             throw new RuntimeException("Email déjà existant");
         }
 
-        String hash = passwordEncoder.encode(request.getPassword() != null ? request.getPassword() : "password123");
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new RuntimeException("Mot de passe obligatoire");
+        }
+
+        String hash = passwordEncoder.encode(request.getPassword());
         Utilisateur user;
         Role role = Role.valueOf(request.getRole().toUpperCase());
 

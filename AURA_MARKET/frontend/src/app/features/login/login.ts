@@ -26,9 +26,9 @@ export class LoginComponent {
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/acheteur';
   }
 
-  fillCredentials(email: string) {
+  fillEmail(email: string) {
     this.email = email;
-    this.mdp = 'password123';
+    this.mdp = '';
   }
 
   onSubmit() {
