@@ -13,7 +13,7 @@ All requests route through `/auth/**` via port `8080`.
   ```json
   {
     "email": "acheteur@auramarket.com",
-    "password": "password123"
+    "mdp": "<mot de passe du compte>"
   }
   ```
 * **Response Body**:

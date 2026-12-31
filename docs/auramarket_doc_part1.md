@@ -257,7 +257,7 @@ Routes configurées dans `application.yml` (section [1.1](#11-vue-densemble-des-
 { "email": "user@example.com", "password": "motDePasse", "role": "VENDEUR" }
 ```
 
-**⚠️ Vulnérabilité détectée :** `AuthService.login()` contient un bypass `"password123"` hardcodé (ligne 36) — mot de passe universel de test non supprimé en production.
+**Mot de passe :** `AuthService.login()` n'accepte que le mot de passe réel du compte (BCrypt). Les comptes de démonstration reçoivent le leur via la variable `DEMO_ACCOUNTS_PASSWORD`.
 
 **Roles disponibles :** `ACHETEUR`, `VENDEUR`, `SUPERVISEUR`
 

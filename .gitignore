@@ -15,6 +15,9 @@ __pycache__/
 # Jupyter Notebooks
 .ipynb_checkpoints/
 
+# Compiled auth-service classes
+AURA_MARKET/microservices/auth-service/target/
+
 # Logs
 logs/
 *.log

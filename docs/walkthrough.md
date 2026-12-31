@@ -56,7 +56,7 @@ All components were refactored from inline templates to **separated HTML/CSS/TS 
   - `admin@auramarket.com` → SUPERVISEUR
   - `vendeur@auramarket.com` → VENDEUR
   - `acheteur@auramarket.com` → ACHETEUR
-  - Password: `password123` (backdoor in AuthService)
+  - Password: set through the `DEMO_ACCOUNTS_PASSWORD` environment variable of `auth-service`
 
 ### Product CRUD
 - Added `PUT /products/{id}` and `DELETE /products/{id}` endpoints to the backend
